@@ -1,0 +1,6 @@
+PROVA DI SCRITTURA DIRETTA DA CHATGPT
+
+Questo file è stato creato da ChatGPT tramite il collegamento GitHub.
+Scopo: verificare la possibilità di creare un file e un commit direttamente nel repository, senza caricamento manuale da Samsung S24.
+
+Branch: test/chatgpt-write
