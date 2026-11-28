@@ -273,9 +273,12 @@
         display:none;
         position:fixed;
         z-index:80;
-        right:10px;
         top:52px;
+        left:50%;
+        transform:translateX(-50%);
         width:min(340px,calc(100vw - 20px));
+        height:56dvh;
+        min-height:260px;
         max-height:calc(100dvh - 130px);
         overflow:hidden;
         flex-direction:column;
@@ -287,23 +290,26 @@
         box-shadow:0 8px 30px rgba(0,0,0,0.38);
         backdrop-filter:blur(7px);
         -webkit-backdrop-filter:blur(7px);
-        touch-action:none;
+        touch-action:pan-y;
       }
 
       @media (orientation: landscape) {
         #markerPanel {
-          width:min(420px,calc(100vw - 20px));
-          max-height:calc(100dvh - 72px);
-        }
-
-        #markerList {
-          flex:1 1 auto;
-          min-height:0;
-          max-height:none;
+          left:50%;
+          top:36px;
+          transform:translateX(-50%);
+          width:min(440px,calc(100vw - 24px));
+          height:calc(100dvh - 76px);
+          min-height:220px;
+          max-height:calc(100dvh - 76px);
         }
       }
 
       #markerPanel.open { display:flex; }
+
+      #markerPanel > :not(#markerList):not(#markerResizeHandle) {
+        flex:0 0 auto;
+      }
 
       #markerPanelHeader {
         display:flex;
@@ -353,16 +359,38 @@
 
       #markerList {
         display:flex;
+        flex:1 1 0;
         flex-direction:column;
         gap:6px;
         margin-top:8px;
-        flex:0 1 auto;
         min-height:0;
-        max-height:28vh;
+        max-height:none;
         overflow-y:auto;
-        overflow-x:auto;
+        overflow-x:hidden;
         overscroll-behavior:contain;
         touch-action:pan-y;
+      }
+
+      #markerResizeHandle {
+        flex:0 0 14px;
+        height:14px;
+        margin-top:3px;
+        border-top:1px solid rgba(190,200,215,.35);
+        cursor:ns-resize;
+        touch-action:none;
+        position:relative;
+      }
+
+      #markerResizeHandle::after {
+        content:"";
+        position:absolute;
+        width:42px;
+        height:4px;
+        border-radius:4px;
+        background:rgba(220,225,235,.55);
+        left:50%;
+        top:5px;
+        transform:translateX(-50%);
       }
 
       .markerItem {
@@ -438,6 +466,7 @@
       </div>
 
       <div id="markerList"></div>
+      <div id="markerResizeHandle" aria-label="Ridimensiona pannello" title="Trascina per cambiare altezza"></div>
     `;
 
     document.body.append(panel);
@@ -495,17 +524,53 @@
       render();
     });
 
-    // Quando cambia orientamento, riporta il pannello nella posizione
-    // predefinita: le coordinate trascinate in landscape non devono
-    // lasciarlo fuori schermo in portrait (e viceversa).
+    // Riposiziona il pannello solo quando cambia orientamento.
+    // Due frame di attesa consentono al browser mobile di aggiornare
+    // prima le dimensioni effettive del viewport.
+    let previousLandscape = window.matchMedia("(orientation: landscape)").matches;
+
     function resetPanelPosition() {
-      panel.style.left = "";
-      panel.style.top = "";
-      panel.style.right = "10px";
+      panel.style.left = "50%";
+      panel.style.right = "auto";
+      panel.style.top = previousLandscape ? "36px" : "52px";
+      panel.style.transform = "translateX(-50%)";
+      panel.style.height = "";
     }
 
-    window.addEventListener("orientationchange", resetPanelPosition);
-    window.addEventListener("resize", resetPanelPosition);
+    function checkOrientation() {
+      const landscape = window.matchMedia("(orientation: landscape)").matches;
+      if (landscape === previousLandscape) return;
+      previousLandscape = landscape;
+      requestAnimationFrame(() => requestAnimationFrame(resetPanelPosition));
+    }
+
+    window.addEventListener("orientationchange", checkOrientation);
+    window.addEventListener("resize", checkOrientation);
+
+    // Maniglia dedicata per regolare manualmente l'altezza del pannello.
+    const resizeHandle = $m("markerResizeHandle");
+    let resizeStart = null;
+
+    resizeHandle.addEventListener("pointerdown", event => {
+      resizeStart = { y: event.clientY, height: panel.getBoundingClientRect().height };
+      resizeHandle.setPointerCapture(event.pointerId);
+      event.preventDefault();
+      event.stopPropagation();
+    });
+
+    resizeHandle.addEventListener("pointermove", event => {
+      if (!resizeStart) return;
+      const minHeight = 220;
+      const maxHeight = window.innerHeight - (previousLandscape ? 76 : 130);
+      const nextHeight = Math.max(minHeight, Math.min(
+        maxHeight, resizeStart.height + event.clientY - resizeStart.y
+      ));
+      panel.style.height = nextHeight + "px";
+    });
+
+    function stopResize() { resizeStart = null; }
+    resizeHandle.addEventListener("pointerup", stopResize);
+    resizeHandle.addEventListener("pointercancel", stopResize);
 
     // Trascinamento del pannello dalle sue zone libere.
     // I controlli e l'elenco restano utilizzabili normalmente.
@@ -513,7 +578,7 @@
 
     panel.addEventListener("pointerdown", event => {
       if (event.target.closest(
-        "button,input,textarea,select,label,#markerList"
+        "button,input,textarea,select,label,#markerList,#markerResizeHandle"
       )) return;
 
       const rect = panel.getBoundingClientRect();
