@@ -572,14 +572,12 @@
     resizeHandle.addEventListener("pointerup", stopResize);
     resizeHandle.addEventListener("pointercancel", stopResize);
 
-    // Trascinamento del pannello dalle sue zone libere.
-    // I controlli e l'elenco restano utilizzabili normalmente.
+    // Il trascinamento parte solo dalla testata: toccare campi,
+    // lista o spazio interno non deve spostare accidentalmente il pannello.
     let dragState = null;
 
-    panel.addEventListener("pointerdown", event => {
-      if (event.target.closest(
-        "button,input,textarea,select,label,#markerList,#markerResizeHandle"
-      )) return;
+    $m("markerPanelHeader").addEventListener("pointerdown", event => {
+      if (event.target.closest("button")) return;
 
       const rect = panel.getBoundingClientRect();
 
@@ -588,6 +586,10 @@
         y: event.clientY - rect.top
       };
 
+      // Il pannello era centrato con translateX(-50%).
+      // Durante il drag passiamo a coordinate assolute: mantenere
+      // la trasformazione dimezzava nuovamente la coordinata left.
+      panel.style.transform = "none";
       panel.style.left = rect.left + "px";
       panel.style.top = rect.top + "px";
       panel.style.right = "auto";
@@ -599,8 +601,8 @@
     panel.addEventListener("pointermove", event => {
       if (!dragState) return;
 
-      const maxLeft = window.innerWidth - panel.offsetWidth;
-      const maxTop = window.innerHeight - panel.offsetHeight;
+      const maxLeft = Math.max(0, window.innerWidth - panel.offsetWidth);
+      const maxTop = Math.max(0, window.innerHeight - panel.offsetHeight);
 
       panel.style.left = Math.max(0, Math.min(
         event.clientX - dragState.x, maxLeft
