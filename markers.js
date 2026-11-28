@@ -276,8 +276,9 @@
         right:10px;
         top:52px;
         width:min(340px,calc(100vw - 20px));
-        max-height:calc(100dvh - 64px);
+        max-height:calc(100dvh - 130px);
         overflow:hidden;
+        flex-direction:column;
         background:rgba(20,24,31,0.66);
         color:#f2f3f5;
         border:1px solid rgba(160,175,195,0.48);
@@ -292,15 +293,17 @@
       @media (orientation: landscape) {
         #markerPanel {
           width:min(420px,calc(100vw - 20px));
-          max-height:calc(100dvh - 64px);
+          max-height:calc(100dvh - 72px);
         }
 
         #markerList {
-          max-height:calc(100dvh - 290px);
+          flex:1 1 auto;
+          min-height:0;
+          max-height:none;
         }
       }
 
-      #markerPanel.open { display:block; }
+      #markerPanel.open { display:flex; }
 
       #markerPanelHeader {
         display:flex;
@@ -353,7 +356,9 @@
         flex-direction:column;
         gap:6px;
         margin-top:8px;
-        max-height:42vh;
+        flex:0 1 auto;
+        min-height:0;
+        max-height:28vh;
         overflow-y:auto;
         overflow-x:auto;
         overscroll-behavior:contain;
@@ -489,6 +494,18 @@
       state.items = [];
       render();
     });
+
+    // Quando cambia orientamento, riporta il pannello nella posizione
+    // predefinita: le coordinate trascinate in landscape non devono
+    // lasciarlo fuori schermo in portrait (e viceversa).
+    function resetPanelPosition() {
+      panel.style.left = "";
+      panel.style.top = "";
+      panel.style.right = "10px";
+    }
+
+    window.addEventListener("orientationchange", resetPanelPosition);
+    window.addEventListener("resize", resetPanelPosition);
 
     // Trascinamento del pannello dalle sue zone libere.
     // I controlli e l'elenco restano utilizzabili normalmente.
