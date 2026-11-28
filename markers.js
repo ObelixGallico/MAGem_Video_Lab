@@ -275,8 +275,8 @@
         z-index:80;
         right:10px;
         top:52px;
-        width:min(290px,calc(100vw - 20px));
-        max-height:48vh;
+        width:min(340px,calc(100vw - 20px));
+        max-height:calc(100dvh - 64px);
         overflow:hidden;
         background:rgba(20,24,31,0.66);
         color:#f2f3f5;
@@ -287,6 +287,17 @@
         backdrop-filter:blur(7px);
         -webkit-backdrop-filter:blur(7px);
         touch-action:none;
+      }
+
+      @media (orientation: landscape) {
+        #markerPanel {
+          width:min(420px,calc(100vw - 20px));
+          max-height:calc(100dvh - 64px);
+        }
+
+        #markerList {
+          max-height:calc(100dvh - 290px);
+        }
       }
 
       #markerPanel.open { display:block; }
@@ -342,8 +353,9 @@
         flex-direction:column;
         gap:6px;
         margin-top:8px;
-        max-height:19vh;
+        max-height:42vh;
         overflow-y:auto;
+        overflow-x:auto;
         overscroll-behavior:contain;
         touch-action:pan-y;
       }
