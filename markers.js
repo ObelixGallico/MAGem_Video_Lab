@@ -344,6 +344,7 @@
       if (!valid) throw Error("Sono presenti marker non validi.");
 
       state.items = data.markers;
+      selectedMarkerId = null;
       markersDirty = false;
       jsonLoaded = true;
       updateMarkerControls();
