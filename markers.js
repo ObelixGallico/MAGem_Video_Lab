@@ -80,6 +80,10 @@
     $m("markerNote").readOnly = !active;
     $m("addMarker").textContent = active ? "Salva" : "Aggiungi Marker";
     $m("cancelMarker").hidden = !active;
+    ["play", "prev", "next", "markPrev", "markNext"].forEach(id => {
+      const control = $m(id);
+      if (control) control.disabled = active;
+    });
     if (!active) insertionFrame = null;
     updateMarkerControls();
   }
@@ -124,7 +128,7 @@
       frame, pts: ptsOf(frame), timeSeconds: timeOf(frame)
     };
     state.items.push(marker);
-    selectedMarkerId = marker.id;
+    selectedMarkerId = null;
     markMarkersChanged();
     finishInsertion();
     render();
