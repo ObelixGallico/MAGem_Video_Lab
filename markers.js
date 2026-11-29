@@ -10,6 +10,7 @@
   const state = { items: [] };
   let markersDirty = false;
   let jsonLoaded = false;
+  let insertionActive = false, insertionFrame = null, selectedMarkerId = null, videoReady = false;
   const $m = id => document.getElementById(id);
 
   function updateMarkerControls() {
@@ -72,29 +73,87 @@
     return true;
   }
 
-  function addMarker() {
-    if (!pausedFrame()) return;
+  function setInsertionMode(active) {
+    insertionActive = active;
+    window.__markerInsertionLocked = active;
+    $m("markerLabel").readOnly = !active;
+    $m("markerNote").readOnly = !active;
+    $m("addMarker").textContent = active ? "Salva" : "Aggiungi Marker";
+    $m("cancelMarker").hidden = !active;
+    if (!active) insertionFrame = null;
+    updateMarkerControls();
+  }
 
-    const label = $m("markerLabel").value.trim();
-
-    if (!label) {
-      $m("markerStatus").textContent = "Inserisci un'etichetta.";
+  function beginMarker() {
+    if (insertionActive || !pausedFrame()) return;
+    if (navigationBusy || requestedTarget !== null) {
+      $m("markerStatus").textContent = "Attendi il completamento della navigazione.";
       return;
     }
+    if (!Number.isInteger(current) || current < 0 || current >= total) {
+      $m("markerStatus").textContent = "Il frame corrente non è disponibile.";
+      return;
+    }
+    insertionFrame = current;
+    selectedMarkerId = null;
+    $m("markerLabel").value = "";
+    $m("markerNote").value = "";
+    setInsertionMode(true);
+    $m("markerStatus").textContent = "Inserimento sul frame " + insertionFrame + ". Navigazione bloccata.";
+    $m("markerLabel").focus();
+  }
 
-    state.items.push({
-      id: newId(),
-      label,
-      note: $m("markerNote").value.trim(),
-      frame: current,
-      pts: ptsOf(current),
-      timeSeconds: timeOf(current)
-    });
+  function finishInsertion() {
+    $m("markerLabel").value = "";
+    $m("markerNote").value = "";
+    setInsertionMode(false);
+    showSelectedMarker();
+  }
 
+  function saveMarker() {
+    if (!insertionActive || insertionFrame === null) return;
+    const label = $m("markerLabel").value.trim();
+    if (!label) {
+      $m("markerStatus").textContent = "Inserisci un'etichetta prima di salvare.";
+      $m("markerLabel").focus();
+      return;
+    }
+    const frame = insertionFrame;
+    const marker = {
+      id: newId(), label, note: $m("markerNote").value.trim(),
+      frame, pts: ptsOf(frame), timeSeconds: timeOf(frame)
+    };
+    state.items.push(marker);
+    selectedMarkerId = marker.id;
     markMarkersChanged();
+    finishInsertion();
     render();
-    $m("markerStatus").textContent =
-      "Marker aggiunto al frame " + current + ".";
+    $m("markerStatus").textContent = "Marker aggiunto al frame " + frame + ".";
+  }
+
+  function cancelMarker() {
+    if (!insertionActive) return;
+    finishInsertion();
+    $m("markerStatus").textContent = "Inserimento annullato.";
+  }
+
+  function panelIsOpen() {
+    return !!$m("markerPanel")?.classList.contains("open");
+  }
+
+  function showSelectedMarker(marker) {
+    if (marker) selectedMarkerId = marker.id;
+    if (insertionActive) return;
+    const selected = state.items.find(m => m.id === selectedMarkerId) || null;
+    $m("markerLabel").readOnly = true;
+    $m("markerNote").readOnly = true;
+    $m("markerLabel").value = selected ? selected.label : "";
+    $m("markerNote").value = selected ? (selected.note || "") : "";
+    const preview = $m("markerPreview");
+    if (preview) {
+      preview.hidden = !selected || panelIsOpen();
+      preview.textContent = selected ? selected.label + (selected.note ? " — " + selected.note : "") : "";
+    }
   }
 
   function orderedMarkers() {
@@ -103,12 +162,12 @@
     );
   }
 
-  function navigateTo(frame, label) {
-    if (!pausedFrame()) return;
-
+  function navigateTo(frame, marker) {
+    if (insertionActive || !pausedFrame()) return;
     void requestNavigation(frame).then(ok => {
+      if (ok && marker) showSelectedMarker(marker);
       $m("markerStatus").textContent = ok
-        ? "Raggiunto " + label + " · frame " + frame + "."
+        ? "Raggiunto " + (marker?.label || "frame") + " · frame " + frame + "."
         : "Navigazione non riuscita.";
     });
   }
@@ -139,7 +198,7 @@
       return;
     }
 
-    navigateTo(target.frame, target.label);
+    navigateTo(target.frame, target);
   }
 
   function render() {
@@ -173,7 +232,8 @@
       const jump = document.createElement("button");
       jump.type = "button";
       jump.textContent = "Vai al marker";
-      jump.onclick = () => navigateTo(marker.frame, marker.label);
+      jump.disabled = insertionActive;
+      jump.onclick = () => navigateTo(marker.frame, marker);
       actions.append(jump);
 
       const remove = document.createElement("button");
@@ -181,6 +241,7 @@
       remove.textContent = "Elimina";
       remove.onclick = () => {
         state.items = state.items.filter(m => m.id !== marker.id);
+        if (selectedMarkerId === marker.id) selectedMarkerId = null;
         markMarkersChanged();
         render();
         $m("markerStatus").textContent = "Marker eliminato.";
@@ -194,6 +255,7 @@
     $m("markerVideoInfo").textContent = fileObj
       ? `${fileObj.name} · ${total} frame`
       : "Carica un video per iniziare.";
+    showSelectedMarker();
   }
 
   function saveJSON() {
@@ -338,6 +400,18 @@
         flex:0 0 auto;
       }
 
+      #markersBtn {
+        position:fixed; left:8px; top:48px; z-index:55;
+        min-height:34px; padding:6px 10px;
+        background:rgba(8,11,16,.72); border-color:rgba(255,255,255,.42);
+      }
+      #markerPreview {
+        position:fixed; left:8px; top:88px; z-index:56;
+        max-width:min(300px,calc(100vw - 16px)); padding:7px 9px;
+        border:1px solid rgba(190,200,215,.45); border-radius:8px;
+        background:rgba(12,15,20,.82); color:#fff; font-size:11px;
+        line-height:1.3; pointer-events:none; overflow-wrap:anywhere;
+      }
       #markerPanelHeader {
         display:flex;
         align-items:center;
@@ -373,6 +447,8 @@
         color:#c1c8d2;
       }
 
+      #markerPanel input[readonly], #markerPanel textarea[readonly] { opacity:.9; }
+      #markerPanel .markerEntryButtons { margin:2px 0 5px; }
       #markerPanel .markerButtons {
         display:flex;
         flex-wrap:wrap;
@@ -445,12 +521,18 @@
       .markerActions button { font-size:11px !important; }
 
       .markerNavButton {
-        display:none;
-        align-items:center !important;
-        justify-content:center !important;
-        text-align:center;
-        line-height:1 !important;
-        vertical-align:middle;
+        display:inline-flex; align-items:center !important; justify-content:center !important;
+        text-align:center; line-height:1 !important; vertical-align:middle;
+        width:40px; min-width:40px; height:42px; padding:4px !important;
+        font-size:21px !important; font-weight:700;
+      }
+      .markerNavButton[hidden] { display:none !important; }
+      @media (orientation:portrait) and (max-width:600px) {
+        .mainTransport { gap:4px !important; }
+        .mainTransport #prev, .mainTransport #next, .mainTransport #play {
+          min-width:68px; width:68px; padding-left:3px; padding-right:3px;
+        }
+        .mainTransport .markerNavButton { width:34px; min-width:34px; height:38px; }
       }
     `;
 
@@ -467,25 +549,21 @@
     panel.id = "markerPanel";
 
     panel.innerHTML = `
-      <div id="markerPanelHeader">
-        <h2>Marcatori del video</h2>
-        <button id="closeMarkers" type="button">Chiudi</button>
-      </div>
+      <div id="markerPanelHeader"><h2>Marcatori del video</h2></div>
 
       <div id="markerVideoInfo" class="markerHint">
         Carica un video per iniziare.
       </div>
 
+      <div class="markerButtons markerEntryButtons">
+        <button id="addMarker" type="button">Aggiungi Marker</button>
+        <button id="cancelMarker" type="button" hidden>Annulla</button>
+      </div>
       <label for="markerLabel">Etichetta</label>
-      <input id="markerLabel" type="text" maxlength="120"
-        placeholder="Es. Inizio trazione">
-
+      <input id="markerLabel" type="text" maxlength="120" readonly placeholder="Seleziona un Marker oppure aggiungine uno">
       <label for="markerNote">Nota facoltativa</label>
-      <textarea id="markerNote" maxlength="1000"
-        placeholder="Descrizione del marker"></textarea>
-
+      <textarea id="markerNote" maxlength="1000" readonly placeholder="Nota del Marker"></textarea>
       <div class="markerButtons">
-        <button id="addMarker" type="button">Aggiungi marker</button>
         <button id="saveMarkers" type="button" hidden>Salva JSON</button>
         <button id="loadMarkersBtn" type="button">Carica JSON</button>
         <input id="loadMarkersFile" type="file"
@@ -508,22 +586,32 @@
     markPrev.id = "markPrev";
     markPrev.type = "button";
     markPrev.className = "markerNavButton";
-    markPrev.textContent = "MARK −";
+    markPrev.textContent = "◀";
     markPrev.title = "Marker precedente";
 
     const markNext = document.createElement("button");
     markNext.id = "markNext";
     markNext.type = "button";
     markNext.className = "markerNavButton";
-    markNext.textContent = "MARK +";
+    markNext.textContent = "▶";
     markNext.title = "Marker successivo";
 
-    transport.append(markPrev, markNext);
+    transport.insertBefore(markPrev, $m("prev"));
+    transport.insertBefore(markNext, $m("next").nextSibling);
+
+    const preview = document.createElement("div");
+    preview.id = "markerPreview";
+    preview.hidden = true;
+    document.body.append(preview);
 
     function setManagementOpen(open) {
+      if (insertionActive && !open) {
+        $m("markerStatus").textContent = "Salva o annulla l'inserimento prima di chiudere il pannello.";
+        return;
+      }
       panel.classList.toggle("open", open);
       updateMarkerControls();
-
+      showSelectedMarker();
       if (open) {
         render();
         showLandscapeControls();
@@ -533,8 +621,8 @@
     button.onclick = () =>
       setManagementOpen(!panel.classList.contains("open"));
 
-    $m("closeMarkers").onclick = () => setManagementOpen(false);
-    $m("addMarker").onclick = addMarker;
+    $m("addMarker").onclick = () => insertionActive ? saveMarker() : beginMarker();
+    $m("cancelMarker").onclick = cancelMarker;
     $m("saveMarkers").onclick = saveJSON;
 
     $m("loadMarkersBtn").onclick =
@@ -548,14 +636,24 @@
 
     markPrev.onclick = () => navigateMarker(-1);
     markNext.onclick = () => navigateMarker(1);
+    setInsertionMode(false);
     updateMarkerControls();
 
     $m("file").addEventListener("change", () => {
       state.items = [];
       markersDirty = false;
       jsonLoaded = false;
+      videoReady = false;
+      selectedMarkerId = null;
+      if (insertionActive) finishInsertion();
       updateMarkerControls();
+      showSelectedMarker();
       render();
+    });
+
+    window.addEventListener("magVideoReady", () => {
+      videoReady = true;
+      updateMarkerControls();
     });
 
     // Riposiziona il pannello solo quando cambia orientamento.
@@ -651,6 +749,8 @@
 
     panelHeader.addEventListener("pointerup", stopDrag);
     panelHeader.addEventListener("pointercancel", stopDrag);
+    showSelectedMarker();
+    updateMarkerControls();
   }
 
   createInterface();
