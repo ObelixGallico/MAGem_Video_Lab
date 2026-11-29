@@ -8,7 +8,27 @@
 
 (() => {
   const state = { items: [] };
+  let markersDirty = false;
+  let jsonLoaded = false;
   const $m = id => document.getElementById(id);
+
+  function updateMarkerControls() {
+    const save = $m("saveMarkers");
+    const load = $m("loadMarkersBtn");
+    const previous = $m("markPrev");
+    const next = $m("markNext");
+
+    if (save) save.hidden = !markersDirty;
+    if (load) load.hidden = jsonLoaded;
+    const hasMarkers = state.items.length > 0;
+    if (previous) previous.style.display = hasMarkers ? "inline-flex" : "none";
+    if (next) next.style.display = hasMarkers ? "inline-flex" : "none";
+  }
+
+  function markMarkersChanged() {
+    markersDirty = true;
+    updateMarkerControls();
+  }
 
   function timeOf(frame) {
     return Number(ts(presentationOrder[frame])) / 1e6;
@@ -71,6 +91,7 @@
       timeSeconds: timeOf(current)
     });
 
+    markMarkersChanged();
     render();
     $m("markerStatus").textContent =
       "Marker aggiunto al frame " + current + ".";
@@ -160,6 +181,7 @@
       remove.textContent = "Elimina";
       remove.onclick = () => {
         state.items = state.items.filter(m => m.id !== marker.id);
+        markMarkersChanged();
         render();
         $m("markerStatus").textContent = "Marker eliminato.";
       };
@@ -202,6 +224,8 @@
     link.click();
 
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    markersDirty = false;
+    updateMarkerControls();
     $m("markerStatus").textContent = "JSON pronto per il salvataggio.";
   }
 
@@ -254,6 +278,9 @@
       if (!valid) throw Error("Sono presenti marker non validi.");
 
       state.items = data.markers;
+      markersDirty = false;
+      jsonLoaded = true;
+      updateMarkerControls();
       render();
 
       $m("markerStatus").textContent =
@@ -296,12 +323,12 @@
       @media (orientation: landscape) {
         #markerPanel {
           left:50%;
-          top:36px;
+          top:20px;
           transform:translateX(-50%);
           width:min(440px,calc(100vw - 24px));
-          height:calc(100dvh - 76px);
+          height:calc(100dvh - 40px);
           min-height:220px;
-          max-height:calc(100dvh - 76px);
+          max-height:calc(100dvh - 40px);
         }
       }
 
@@ -417,7 +444,14 @@
 
       .markerActions button { font-size:11px !important; }
 
-      .markerNavButton { display:none; }
+      .markerNavButton {
+        display:none;
+        align-items:center !important;
+        justify-content:center !important;
+        text-align:center;
+        line-height:1 !important;
+        vertical-align:middle;
+      }
     `;
 
     document.head.append(style);
@@ -452,17 +486,14 @@
 
       <div class="markerButtons">
         <button id="addMarker" type="button">Aggiungi marker</button>
+        <button id="saveMarkers" type="button" hidden>Salva JSON</button>
+        <button id="loadMarkersBtn" type="button">Carica JSON</button>
+        <input id="loadMarkersFile" type="file"
+          accept=".json,application/json" style="display:none">
       </div>
 
       <div id="markerStatus" class="markerHint">
         Metti in pausa sul frame desiderato.
-      </div>
-
-      <div class="markerButtons">
-        <button id="saveMarkers" type="button">Salva JSON</button>
-        <button id="loadMarkersBtn" type="button">Carica JSON</button>
-        <input id="loadMarkersFile" type="file"
-          accept=".json,application/json" style="display:none">
       </div>
 
       <div id="markerList"></div>
@@ -491,8 +522,7 @@
 
     function setManagementOpen(open) {
       panel.classList.toggle("open", open);
-      markPrev.style.display = open ? "inline-flex" : "none";
-      markNext.style.display = open ? "inline-flex" : "none";
+      updateMarkerControls();
 
       if (open) {
         render();
@@ -518,9 +548,13 @@
 
     markPrev.onclick = () => navigateMarker(-1);
     markNext.onclick = () => navigateMarker(1);
+    updateMarkerControls();
 
     $m("file").addEventListener("change", () => {
       state.items = [];
+      markersDirty = false;
+      jsonLoaded = false;
+      updateMarkerControls();
       render();
     });
 
@@ -532,7 +566,7 @@
     function resetPanelPosition() {
       panel.style.left = "50%";
       panel.style.right = "auto";
-      panel.style.top = previousLandscape ? "36px" : "52px";
+      panel.style.top = previousLandscape ? "20px" : "52px";
       panel.style.transform = "translateX(-50%)";
       panel.style.height = "";
     }
@@ -572,33 +606,31 @@
     resizeHandle.addEventListener("pointerup", stopResize);
     resizeHandle.addEventListener("pointercancel", stopResize);
 
-    // Il trascinamento parte solo dalla testata: toccare campi,
-    // lista o spazio interno non deve spostare accidentalmente il pannello.
+    // Trascinamento affidabile dalla testata. Il gesto non interferisce
+    // con i campi, i pulsanti, la lista o la maniglia di ridimensionamento.
+    const panelHeader = $m("markerPanelHeader");
+    panelHeader.style.touchAction = "none";
     let dragState = null;
 
-    $m("markerPanelHeader").addEventListener("pointerdown", event => {
+    panelHeader.addEventListener("pointerdown", event => {
       if (event.target.closest("button")) return;
 
       const rect = panel.getBoundingClientRect();
-
       dragState = {
         x: event.clientX - rect.left,
         y: event.clientY - rect.top
       };
 
-      // Il pannello era centrato con translateX(-50%).
-      // Durante il drag passiamo a coordinate assolute: mantenere
-      // la trasformazione dimezzava nuovamente la coordinata left.
       panel.style.transform = "none";
       panel.style.left = rect.left + "px";
       panel.style.top = rect.top + "px";
       panel.style.right = "auto";
 
-      panel.setPointerCapture(event.pointerId);
+      panelHeader.setPointerCapture(event.pointerId);
       event.preventDefault();
     });
 
-    panel.addEventListener("pointermove", event => {
+    panelHeader.addEventListener("pointermove", event => {
       if (!dragState) return;
 
       const maxLeft = Math.max(0, window.innerWidth - panel.offsetWidth);
@@ -617,8 +649,8 @@
       dragState = null;
     }
 
-    panel.addEventListener("pointerup", stopDrag);
-    panel.addEventListener("pointercancel", stopDrag);
+    panelHeader.addEventListener("pointerup", stopDrag);
+    panelHeader.addEventListener("pointercancel", stopDrag);
   }
 
   createInterface();
