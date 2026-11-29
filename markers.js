@@ -23,9 +23,9 @@
     if (save) save.hidden = !markersDirty;
     if (load) load.hidden = jsonLoaded;
     const hasMarkers = state.items.length > 0;
-    if (previous) previous.hidden = !hasMarkers || !videoReady;
-    if (next) next.hidden = !hasMarkers || !videoReady;
-    if (button) button.hidden = !videoReady;
+    if (previous) previous.hidden = !hasMarkers;
+    if (next) next.hidden = !hasMarkers;
+    if (button) button.hidden = false;
   }
 
   function markMarkersChanged() {
