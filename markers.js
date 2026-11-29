@@ -25,7 +25,9 @@
     const hasMarkers = state.items.length > 0;
     if (previous) previous.hidden = !hasMarkers;
     if (next) next.hidden = !hasMarkers;
-    if (button) button.hidden = false;
+    if (button) { button.hidden = false; button.disabled = !videoReady; }
+    const add = $m("addMarker");
+    if (add) add.disabled = !insertionActive && (!videoReady || state.items.some(m => m.frame === current));
   }
 
   function markMarkersChanged() {
@@ -157,7 +159,7 @@
     $m("markerNote").value = selected ? (selected.note || "") : "";
     const preview = $m("markerPreview");
     if (preview) {
-      preview.hidden = !selected || panelIsOpen();
+      preview.hidden = !selected || panelIsOpen() || !videoReady;
       preview.textContent = selected ? selected.label + (selected.note ? " — " + selected.note : "") : "";
     }
   }
@@ -408,20 +410,35 @@
       }
 
       #markersBtn {
-        position:fixed; left:8px; top:48px; z-index:55;
-        min-height:34px; padding:6px 10px;
+        position:static; flex:0 0 auto; min-height:30px; padding:4px 9px;
         background:rgba(8,11,16,.72); border-color:rgba(255,255,255,.42);
+      }
+      #markerPreview {
+        position:static; flex:0 1 auto; max-width:170px; min-width:0;
+        padding:5px 7px; border:1px solid rgba(190,200,215,.45);
+        border-radius:7px; background:rgba(12,15,20,.82); color:#fff;
+        font-size:10px; line-height:1.2; pointer-events:none; overflow-wrap:anywhere;
       }
       body.controlsHidden #markersBtn, body.controlsHidden #markerPreview {
         opacity:0; pointer-events:none;
       }
-      #markerPreview {
-        position:fixed; left:8px; top:88px; z-index:56;
-        max-width:min(300px,calc(100vw - 16px)); padding:7px 9px;
-        border:1px solid rgba(190,200,215,.45); border-radius:8px;
-        background:rgba(12,15,20,.82); color:#fff; font-size:11px;
-        line-height:1.3; pointer-events:none; overflow-wrap:anywhere;
+      @media (orientation:portrait) and (max-width:600px) {
+        #markerPreview { max-width:112px; font-size:9px; }
+        #markersBtn { min-height:27px; padding:3px 6px; font-size:10px; }
       }
+      button:disabled {
+        opacity:.32 !important; filter:grayscale(1); cursor:not-allowed !important;
+        border-color:rgba(150,155,165,.22) !important;
+        background:rgba(55,60,68,.22) !important; color:rgba(235,238,242,.42) !important;
+        box-shadow:none !important;
+      }
+      button:not(:disabled):active, button.pressed {
+        background:rgba(225,235,250,.58) !important;
+        border-color:rgba(255,255,255,.98) !important;
+        box-shadow:0 0 0 3px rgba(205,220,245,.24), 0 0 14px rgba(220,230,250,.38) !important;
+        transform:scale(.96);
+      }
+      #markerPanelHeader { min-height:30px; padding:3px 2px; }
       #markerPanelHeader {
         display:flex;
         align-items:center;
@@ -553,6 +570,7 @@
     button.type = "button";
     button.textContent = "Marcatori";
     button.title = "Gestione marcatori";
+    button.disabled = true;
     document.querySelector("header.header").append(button);
 
     const panel = document.createElement("section");
@@ -580,7 +598,7 @@
           accept=".json,application/json" style="display:none">
       </div>
 
-      <div id="markerStatus" class="markerHint">
+      <div id="markerStatus" class="markerHint" hidden>
         Metti in pausa sul frame desiderato.
       </div>
 
@@ -596,14 +614,14 @@
     markPrev.id = "markPrev";
     markPrev.type = "button";
     markPrev.className = "markerNavButton";
-    markPrev.textContent = "◀";
+    markPrev.textContent = "◀ Mark";
     markPrev.title = "Marker precedente";
 
     const markNext = document.createElement("button");
     markNext.id = "markNext";
     markNext.type = "button";
     markNext.className = "markerNavButton";
-    markNext.textContent = "▶";
+    markNext.textContent = "Mark ▶";
     markNext.title = "Marker successivo";
 
     transport.insertBefore(markPrev, $m("prev"));
@@ -612,7 +630,7 @@
     const preview = document.createElement("div");
     preview.id = "markerPreview";
     preview.hidden = true;
-    document.body.append(preview);
+    document.querySelector("header.header").append(preview);
 
     function setManagementOpen(open) {
       if (insertionActive && !open) {
@@ -664,6 +682,7 @@
     window.addEventListener("magVideoReady", () => {
       videoReady = true;
       updateMarkerControls();
+      showSelectedMarker();
     });
 
     // Riposiziona il pannello solo quando cambia orientamento.
