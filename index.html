@@ -505,6 +505,7 @@ function update(n){
     tl.disabled=true;
   }
   $("frameOverlay").textContent=`Frame ${n} / ${Math.max(0,total-1)} · ${seconds.toFixed(3)} s`;
+  window.dispatchEvent(new Event("magFrameChanged"));
   $("timeCenter").textContent=`Frame ${n} · ${seconds.toFixed(3)} s`;
   updateBufferInfo();
 }
@@ -1174,7 +1175,7 @@ updateViewportForZoom();
 window.addEventListener("resize",updateViewportForZoom);
 window.addEventListener("orientationchange",updateViewportForZoom);
 </script>
-<script src="./markers.js?v=11"></script>
+<script src="./markers.js?v=12"></script>
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
