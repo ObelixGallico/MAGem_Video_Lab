@@ -18,12 +18,14 @@
     const load = $m("loadMarkersBtn");
     const previous = $m("markPrev");
     const next = $m("markNext");
+    const button = $m("markersBtn");
 
     if (save) save.hidden = !markersDirty;
     if (load) load.hidden = jsonLoaded;
     const hasMarkers = state.items.length > 0;
-    if (previous) previous.style.display = hasMarkers ? "inline-flex" : "none";
-    if (next) next.style.display = hasMarkers ? "inline-flex" : "none";
+    if (previous) previous.hidden = !hasMarkers || !videoReady;
+    if (next) next.hidden = !hasMarkers || !videoReady;
+    if (button) button.hidden = !videoReady;
   }
 
   function markMarkersChanged() {
