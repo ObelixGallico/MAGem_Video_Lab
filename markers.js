@@ -595,7 +595,7 @@
     resizeHandle.addEventListener("pointermove", event => {
       if (!resizeStart) return;
       const minHeight = 220;
-      const maxHeight = window.innerHeight - (previousLandscape ? 76 : 130);
+      const maxHeight = window.innerHeight - (previousLandscape ? 40 : 130);
       const nextHeight = Math.max(minHeight, Math.min(
         maxHeight, resizeStart.height + event.clientY - resizeStart.y
       ));
