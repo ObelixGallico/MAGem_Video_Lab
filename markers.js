@@ -410,6 +410,9 @@
         min-height:34px; padding:6px 10px;
         background:rgba(8,11,16,.72); border-color:rgba(255,255,255,.42);
       }
+      body.controlsHidden #markersBtn, body.controlsHidden #markerPreview {
+        opacity:0; pointer-events:none;
+      }
       #markerPreview {
         position:fixed; left:8px; top:88px; z-index:56;
         max-width:min(300px,calc(100vw - 16px)); padding:7px 9px;
