@@ -882,6 +882,7 @@ async function navigationLoop(){
   }
 }
 function requestNavigation(target){
+  if(window.__markerInsertionLocked)return Promise.resolve(false);
   if(!samples.length)return Promise.resolve(false);
   target=Math.max(0,Math.min(target,total-1));
   requestedTarget=target;
@@ -917,7 +918,7 @@ function requestNavigation(target){
   });
 }
 function requestStep(delta){
-  if(!samples.length)return;
+  if(window.__markerInsertionLocked || !samples.length)return;
   const base=requestedTarget!==null?requestedTarget:(current<0?0:current);
   requestNavigation(base+delta);
 }
@@ -935,7 +936,7 @@ async function playLoop(my){
   setTimeout(()=>playLoop(my),delay);
 }
 function startHold(delta,button){
-  if(!samples.length)return;
+  if(window.__markerInsertionLocked || !samples.length)return;
   stopHold();
 
   // Prev/Next diventano una modalità di navigazione separata dalla
@@ -1005,6 +1006,13 @@ document.addEventListener("selectstart",e=>{
 document.addEventListener("contextmenu",e=>{
   if(e.target.closest&&e.target.closest("button"))e.preventDefault();
 });
+document.addEventListener("keydown",e=>{
+  if(!window.__markerInsertionLocked)return;
+  if(["ArrowLeft","ArrowRight"," ","Home","End"].includes(e.key)){
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+},true);
 
 $("file").addEventListener("change",()=>{
   const file=$("file").files[0];
@@ -1077,6 +1085,7 @@ $("an").onclick=async()=>{
       await prepareInitial();
       $("status").textContent="Pronto. Usa Prev/Next per navigare; tieni premuto per accelerare.";
       await showFrame(0);
+      window.dispatchEvent(new Event("magVideoReady"));
       showLandscapeControls();
     };
     mp4.onError=e=>{$("status").textContent="MP4Box: "+e};
@@ -1086,7 +1095,7 @@ $("an").onclick=async()=>{
 
 $("play").onclick=async()=>{
   flash($("play"));
-  if(!samples.length)return;
+  if(window.__markerInsertionLocked || !samples.length)return;
 
   if(playing){
     playing=false;playToken++;
