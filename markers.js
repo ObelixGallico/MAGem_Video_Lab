@@ -550,8 +550,8 @@
       .markerNavButton {
         display:inline-flex; align-items:center !important; justify-content:center !important;
         text-align:center; line-height:1 !important; vertical-align:middle;
-        width:40px; min-width:40px; height:42px; padding:4px !important;
-        font-size:21px !important; font-weight:700;
+        width:72px; min-width:72px; height:42px; padding:4px 5px !important;
+        font-size:12px !important; font-weight:700; white-space:nowrap;
       }
       .markerNavButton[hidden] { display:none !important; }
       @media (orientation:portrait) and (max-width:600px) {
@@ -559,7 +559,7 @@
         .mainTransport #prev, .mainTransport #next, .mainTransport #play {
           min-width:68px; width:68px; padding-left:3px; padding-right:3px;
         }
-        .mainTransport .markerNavButton { width:34px; min-width:34px; height:38px; }
+        .mainTransport .markerNavButton { width:72px; min-width:72px; height:38px; font-size:10px !important; }
       }
     `;
 
