@@ -685,6 +685,13 @@
       showSelectedMarker();
     });
 
+    window.addEventListener("magFrameChanged", () => {
+      const atCurrent = state.items.find(item => item.frame === current);
+      selectedMarkerId = atCurrent ? atCurrent.id : null;
+      updateMarkerControls();
+      showSelectedMarker();
+    });
+
     // Riposiziona il pannello solo quando cambia orientamento.
     // Due frame di attesa consentono al browser mobile di aggiornare
     // prima le dimensioni effettive del viewport.
