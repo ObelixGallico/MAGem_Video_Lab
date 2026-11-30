@@ -1,6 +1,6 @@
 {
-  "name": "MAGem VideoLab",
-  "short_name": "VideoLab",
+  "name": "MAGem_VideoLab_Player_v2.3_BASE_STABILE",
+  "short_name": "MAGem VideoLab",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
