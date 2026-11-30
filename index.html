@@ -701,8 +701,14 @@ function applyPinchPoints(points, start){
   const nextZoom=Math.max(1,Math.min(5,start.zoom*distance/start.distance));
   const wrap=$("canvasWrap").getBoundingClientRect();
   const mid=pointerMidpoint(points[0],points[1]);
-  const mx=mid.x-wrap.left-wrap.clientWidth/2;
-  const my=mid.y-wrap.top-wrap.clientHeight/2;
+  /*
+   * MODIFICA: 30/11/2026 - 17:23
+   * DESCRIZIONE: usa width e height del DOMRect per calcolare il centro del viewport.
+   * MOTIVO: getBoundingClientRect() non espone clientWidth/clientHeight; i valori
+   * undefined rendevano non validi panX/panY durante il pinch.
+   */
+  const mx=mid.x-wrap.left-wrap.width/2;
+  const my=mid.y-wrap.top-wrap.height/2;
   // Coordinate del viewport fotografate all'inizio del gesto:
   // non dipendono da variazioni di layout durante il pinch.
   panX=mx-((start.midpoint.x-start.width/2-start.panX)/start.zoom)*nextZoom;
