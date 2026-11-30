@@ -557,6 +557,7 @@ function drawBitmap(bitmap){
   const ctx=canvas.getContext("2d");
   ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.save();
+  ctx.translate(canvas.width/2,canvas.height/2);
 
   // Il canvas resta fermo e occupa sempre il viewport.
   // Zoom e pan vengono applicati ai pixel disegnati, non al rettangolo.
