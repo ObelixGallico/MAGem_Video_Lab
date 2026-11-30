@@ -269,6 +269,13 @@ input[type=number]{width:92px;background:#111418;color:#fff;border:1px solid #5d
     transition:opacity .22s ease,transform .22s ease;
   }
   header.header h1{font-size:12px;line-height:1;margin:0;white-space:nowrap;text-shadow:0 1px 3px #000}
+  /*
+   * MODIFICA: 30/11/2026 - 18:50
+   * DESCRIZIONE: dispone titolo e versione su due righe nella sola vista portrait.
+   * MOTIVO: recuperare spazio orizzontale per i comandi e la navigazione dei marcatori.
+   */
+  .brandIdentity{display:flex;flex:0 0 auto;flex-direction:column;align-items:flex-start;gap:3px}
+  #buildVersion{display:block;padding:0;margin:0;border:0;border-radius:0;background:transparent;color:#ffe0a0;font:700 9px/1.1 ui-monospace,monospace;letter-spacing:.02em;white-space:nowrap}
   .headerFile{margin:0 !important}
   .fileBtn,#fullscreenBtn{
     min-height:27px;padding:3px 7px;font-size:11px;color:#fff;
@@ -340,8 +347,10 @@ input[type=number]{width:92px;background:#111418;color:#fff;border:1px solid #5d
 </head>
 <body>
 <header class="header">
-  <h1>MAGem VideoLab</h1>
-  <span id="buildVersion" aria-label="Versione stabile">v2.3 · BASE STABILE</span>
+  <div class="brandIdentity">
+    <h1>MAGem VideoLab</h1>
+    <span id="buildVersion" aria-label="Versione stabile">v2.3 · BASE STABILE</span>
+  </div>
   <div class="headerFile">
     <input id="file" type="file" accept="video/mp4,video/*">
     <label for="file" class="fileBtn">Scegli video</label>
