@@ -288,6 +288,12 @@ input[type=number]{width:92px;background:#111418;color:#fff;border:1px solid #5d
   .mainTransport{left:50%;right:auto;top:auto;bottom:91px;transform:translateX(-50%);flex-direction:row}
   .speedTransport{left:50%;right:auto;top:auto;bottom:49px;transform:translateX(-50%);flex-direction:row;gap:5px}
   .zoomTransport{left:50%;right:auto;top:auto;bottom:7px;transform:translateX(-50%);flex-direction:row;gap:5px}
+  /*
+   * MODIFICA: 30/11/2026 - 17:43
+   * DESCRIZIONE: aumenta leggermente la distanza tra il pulsante + e Reset vista.
+   * MOTIVO: rendere più leggibile la separazione tra zoom e ripristino in landscape.
+   */
+  .zoomTransport #zoomReset{margin-left:5px}
   .mainTransport button,.speedTransport button,.zoomTransport button{
     min-width:39px;width:auto;min-height:36px;height:36px;margin:0;padding:4px 6px;
     border:1px solid rgba(255,255,255,.38);border-radius:9px;
@@ -327,7 +333,7 @@ input[type=number]{width:92px;background:#111418;color:#fff;border:1px solid #5d
 <body>
 <header class="header">
   <h1>MAGem VideoLab</h1>
-  <span id="buildVersion" aria-label="Versione di collaudo">DEV · PINCH TEST 05</span>
+  <span id="buildVersion" aria-label="Versione di collaudo">DEV · PINCH TEST 06</span>
   <div class="headerFile">
     <input id="file" type="file" accept="video/mp4,video/*">
     <label for="file" class="fileBtn">Scegli video</label>
