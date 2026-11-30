@@ -327,7 +327,7 @@ input[type=number]{width:92px;background:#111418;color:#fff;border:1px solid #5d
 <body>
 <header class="header">
   <h1>MAGem VideoLab</h1>
-  <span id="buildVersion" aria-label="Versione di collaudo">DEV · PINCH TEST 04</span>
+  <span id="buildVersion" aria-label="Versione di collaudo">DEV · PINCH TEST 05</span>
   <div class="headerFile">
     <input id="file" type="file" accept="video/mp4,video/*">
     <label for="file" class="fileBtn">Scegli video</label>
@@ -726,75 +726,68 @@ function makePinchStart(points){
 
 // Mouse/pen: Pointer Events. Il touch mobile viene gestito dai Touch Events
 // per evitare la perdita del secondo contatto su alcuni browser Android.
+// Gestione unificata Pointer Events per mouse, penna e touch Android.
 function canvasPointerDown(e){
-  if(e.pointerType==="touch" || !samples.length)return;
+  if(!samples.length)return;
+  if(e.pointerType==="touch"){
+    e.preventDefault();
+    activeCanvasPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    try{$("canvasWrap").setPointerCapture(e.pointerId)}catch(_){}
+    const points=[...activeCanvasPointers.values()];
+    if(points.length>=2){
+      pinchStart=makePinchStart(points.slice(0,2));
+      dragging=false;
+    }else{
+      dragging=true;dragX=e.clientX;dragY=e.clientY;
+    }
+    return;
+  }
   dragging=true;dragX=e.clientX;dragY=e.clientY;
 }
 function canvasPointerMove(e){
-  if(e.pointerType==="touch" || !dragging)return;
+  if(e.pointerType==="touch"){
+    if(!activeCanvasPointers.has(e.pointerId))return;
+    e.preventDefault();
+    activeCanvasPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    const points=[...activeCanvasPointers.values()].slice(0,2);
+    if(points.length>=2){
+      if(!pinchStart)pinchStart=makePinchStart(points);
+      applyPinchPoints(points,pinchStart);
+    }else if(points.length===1 && dragging){
+      panX+=e.clientX-dragX;panY+=e.clientY-dragY;
+      dragX=e.clientX;dragY=e.clientY;
+      clampPan();
+      if(frameBuffer.has(current))drawBitmap(frameBuffer.get(current));
+    }
+    return;
+  }
+  if(!dragging)return;
   panX+=e.clientX-dragX;panY+=e.clientY-dragY;
   dragX=e.clientX;dragY=e.clientY;
   clampPan();
   if(frameBuffer.has(current))drawBitmap(frameBuffer.get(current));
 }
 function canvasPointerUp(e){
-  if(e.pointerType==="touch")return;
+  if(e.pointerType==="touch"){
+    activeCanvasPointers.delete(e.pointerId);
+    const points=[...activeCanvasPointers.values()].slice(0,2);
+    if(points.length>=2){
+      pinchStart=makePinchStart(points);
+      dragging=false;
+    }else{
+      pinchStart=null;
+      if(points.length===1){
+        dragging=true;
+        const p=points[0];dragX=p.x;dragY=p.y;
+      }else{
+        dragging=false;
+        updateViewportForZoom();clampPan();applyCanvasTransform();
+        if(frameBuffer.has(current))drawBitmap(frameBuffer.get(current));
+      }
+    }
+    return;
+  }
   dragging=false;
-}
-
-let touchPoints=new Map();
-let touchPinchStart=null;
-function readTouchPoints(touches){
-  return Array.from(touches).slice(0,2).map(t=>({x:t.clientX,y:t.clientY}));
-}
-function canvasTouchStart(e){
-  if(!samples.length)return;
-  e.preventDefault();
-  touchPoints=new Map(Array.from(e.touches).map(t=>[t.identifier,{x:t.clientX,y:t.clientY}]));
-  if(touchPoints.size>=2){
-    touchPinchStart=makePinchStart([...touchPoints.values()]);
-    dragging=false;
-  }else if(touchPoints.size===1){
-    const p=[...touchPoints.values()][0];
-    dragging=true;dragX=p.x;dragY=p.y;
-  }
-}
-function canvasTouchMove(e){
-  if(!samples.length)return;
-  e.preventDefault();
-  touchPoints=new Map(Array.from(e.touches).map(t=>[t.identifier,{x:t.clientX,y:t.clientY}]));
-  const points=[...touchPoints.values()].slice(0,2);
-  if(points.length>=2){
-    if(!touchPinchStart)touchPinchStart=makePinchStart(points);
-    applyPinchPoints(points,touchPinchStart);
-    return;
-  }
-  touchPinchStart=null;
-  if(points.length===1 && dragging){
-    panX+=points[0].x-dragX;panY+=points[0].y-dragY;
-    dragX=points[0].x;dragY=points[0].y;
-    clampPan();
-    if(frameBuffer.has(current))drawBitmap(frameBuffer.get(current));
-  }
-}
-function canvasTouchEnd(e){
-  e.preventDefault();
-  touchPoints=new Map(Array.from(e.touches).map(t=>[t.identifier,{x:t.clientX,y:t.clientY}]));
-  const points=[...touchPoints.values()].slice(0,2);
-  if(points.length>=2){
-    touchPinchStart=makePinchStart(points);
-    return;
-  }
-  touchPinchStart=null;
-  if(points.length===1){
-    dragging=true;dragX=points[0].x;dragY=points[0].y;
-  }else{
-    dragging=false;
-    updateViewportForZoom();
-    clampPan();
-    applyCanvasTransform();
-    if(frameBuffer.has(current))drawBitmap(frameBuffer.get(current));
-  }
 }
 function canvasDoubleTap(){
   resetView();
@@ -1278,10 +1271,6 @@ $("canvasWrap").addEventListener("pointerdown",canvasPointerDown);
 $("canvasWrap").addEventListener("pointermove",canvasPointerMove);
 $("canvasWrap").addEventListener("pointerup",canvasPointerUp);
 $("canvasWrap").addEventListener("pointercancel",canvasPointerUp);
-$("canvasWrap").addEventListener("touchstart",canvasTouchStart,{passive:false});
-$("canvasWrap").addEventListener("touchmove",canvasTouchMove,{passive:false});
-$("canvasWrap").addEventListener("touchend",canvasTouchEnd,{passive:false});
-$("canvasWrap").addEventListener("touchcancel",canvasTouchEnd,{passive:false});
 $("canvasWrap").addEventListener("dblclick",canvasDoubleTap);
 
 $("canvasWrap").addEventListener("wheel",e=>{
@@ -1294,7 +1283,7 @@ updateViewportForZoom();
 window.addEventListener("resize",updateViewportForZoom);
 window.addEventListener("orientationchange",updateViewportForZoom);
 </script>
-<script src="./markers.js?v=17"></script>
+<script src="./markers.js?v=18"></script>
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
