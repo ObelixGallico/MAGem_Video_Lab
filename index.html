@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>MAGem VideoLab Player v2.2.5 BASE STABILE</title>
+<title>MAGem_VideoLab_Player_v2.3_BASE_STABILE</title>
 <style>
 :root{--bg:#0d0f12;--panel:#171a1f;--line:#3b4149;--text:#f2f3f5;--muted:#aeb5bf;--accent:#d9dce1}
 *{box-sizing:border-box}
@@ -324,7 +324,15 @@ input[type=number]{width:92px;background:#111418;color:#fff;border:1px solid #5d
 
 </style>
 
+<!--
+ * MODIFICA: 30/11/2026 - 18:22
+ * DESCRIZIONE: identifica la release stabile 2.3 e completa i metadati di installazione PWA.
+ * MOTIVO: rendere riconoscibile e installabile la versione consolidata su dispositivi compatibili.
+ -->
 <meta name="theme-color" content="#0d0f12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MAGem VideoLab">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
@@ -333,7 +341,7 @@ input[type=number]{width:92px;background:#111418;color:#fff;border:1px solid #5d
 <body>
 <header class="header">
   <h1>MAGem VideoLab</h1>
-  <span id="buildVersion" aria-label="Versione di collaudo">DEV · PINCH TEST 06</span>
+  <span id="buildVersion" aria-label="Versione stabile">v2.3 · BASE STABILE</span>
   <div class="headerFile">
     <input id="file" type="file" accept="video/mp4,video/*">
     <label for="file" class="fileBtn">Scegli video</label>
@@ -1295,7 +1303,7 @@ updateViewportForZoom();
 window.addEventListener("resize",updateViewportForZoom);
 window.addEventListener("orientationchange",updateViewportForZoom);
 </script>
-<script src="./markers.js?v=18"></script>
+<script src="./markers.js?v=19"></script>
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
