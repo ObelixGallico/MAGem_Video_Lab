@@ -687,66 +687,102 @@ function beginPinch(){
   };
   dragging=false;
 }
+function applyPinchPoints(points, start){
+  if(!start || points.length<2)return;
+  const distance=pointerDistance(points[0],points[1]);
+  const nextZoom=Math.max(1,Math.min(5,start.zoom*distance/start.distance));
+  const wrap=$("canvasWrap").getBoundingClientRect();
+  const mid=pointerMidpoint(points[0],points[1]);
+  const mx=mid.x-wrap.left-wrap.clientWidth/2;
+  const my=mid.y-wrap.top-wrap.clientHeight/2;
+  // Coordinate del viewport fotografate all'in'inizio del gesto:
+  // non dipendono da variazioni di layout durante il pinch.
+  panX=mx-((start.midpoint.x-start.width/2-start.panX)/start.zoom)*nextZoom;
+  panY=my-((start.midpoint.y-start.height/2-start.panY)/start.zoom)*nextZoom;
+  zoom=nextZoom;
+  if(zoom===1){panX=0;panY=0}
+  clampPan();
+  applyCanvasTransform();
+  if(frameBuffer.has(current))drawBitmap(frameBuffer.get(current));
+}
+function makePinchStart(points){
+  const wrap=$("canvasWrap").getBoundingClientRect();
+  const mid=pointerMidpoint(points[0],points[1]);
+  return {
+    distance:Math.max(1,pointerDistance(points[0],points[1])),
+    zoom,panX,panY,
+    midpoint:{x:mid.x-wrap.left,y:mid.y-wrap.top},
+    width:wrap.width,height:wrap.height
+  };
+}
+
+// Mouse/pen: Pointer Events. Il touch mobile viene gestito dai Touch Events
+// per evitare la perdita del secondo contatto su alcuni browser Android.
 function canvasPointerDown(e){
-  if(!samples.length)return;
-  activeCanvasPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  try{$("canvasWrap").setPointerCapture(e.pointerId)}catch(_){}
-  if(activeCanvasPointers.size>=2){
-    beginPinch();
-  }else{
-    dragging=true;
-    dragX=e.clientX;dragY=e.clientY;
-  }
+  if(e.pointerType==="touch" || !samples.length)return;
+  dragging=true;dragX=e.clientX;dragY=e.clientY;
 }
 function canvasPointerMove(e){
-  if(!activeCanvasPointers.has(e.pointerId))return;
-  activeCanvasPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-
-  if(activeCanvasPointers.size>=2){
-    if(!pinchStart)beginPinch();
-    if(!pinchStart)return;
-    const points=[...activeCanvasPointers.values()];
-    const distance=pointerDistance(points[0],points[1]);
-    const nextZoom=Math.max(1,Math.min(5,
-      pinchStart.zoom*distance/pinchStart.distance
-    ));
-    const wrap=$("canvasWrap").getBoundingClientRect();
-    const mid=pointerMidpoint(points[0],points[1]);
-    const mx=mid.x-wrap.left-wrap.clientWidth/2;
-    const my=mid.y-wrap.top-wrap.clientHeight/2;
-    // Il punto iniziale fra le dita segue il nuovo centro del pinch.
-    // Il riferimento resta fisso per tutta la gesture, evitando derive.
-    panX=mx-((pinchStart.midpoint.x-wrap.clientWidth/2-pinchStart.panX)/pinchStart.zoom)*nextZoom;
-    panY=my-((pinchStart.midpoint.y-wrap.clientHeight/2-pinchStart.panY)/pinchStart.zoom)*nextZoom;
-    zoom=nextZoom;
-    if(zoom===1){panX=0;panY=0}
-    updateViewportForZoom();
-    clampPan();
-    applyCanvasTransform();
-    if(frameBuffer.has(current))drawBitmap(frameBuffer.get(current));
-    return;
-  }
-
-  if(!dragging)return;
-  panX += e.clientX-dragX;
-  panY += e.clientY-dragY;
+  if(e.pointerType==="touch" || !dragging)return;
+  panX+=e.clientX-dragX;panY+=e.clientY-dragY;
   dragX=e.clientX;dragY=e.clientY;
   clampPan();
   if(frameBuffer.has(current))drawBitmap(frameBuffer.get(current));
 }
 function canvasPointerUp(e){
-  activeCanvasPointers.delete(e.pointerId);
-  if(activeCanvasPointers.size>=2){
-    beginPinch();
+  if(e.pointerType==="touch")return;
+  dragging=false;
+}
+
+let touchPoints=new Map();
+let touchPinchStart=null;
+function readTouchPoints(touches){
+  return Array.from(touches).slice(0,2).map(t=>({x:t.clientX,y:t.clientY}));
+}
+function canvasTouchStart(e){
+  if(!samples.length)return;
+  e.preventDefault();
+  touchPoints=new Map(Array.from(e.touches).map(t=>[t.identifier,{x:t.clientX,y:t.clientY}]));
+  if(touchPoints.size>=2){
+    touchPinchStart=makePinchStart([...touchPoints.values()]);
+    dragging=false;
+  }else if(touchPoints.size===1){
+    const p=[...touchPoints.values()][0];
+    dragging=true;dragX=p.x;dragY=p.y;
+  }
+}
+function canvasTouchMove(e){
+  if(!samples.length)return;
+  e.preventDefault();
+  touchPoints=new Map(Array.from(e.touches).map(t=>[t.identifier,{x:t.clientX,y:t.clientY}]));
+  const points=[...touchPoints.values()].slice(0,2);
+  if(points.length>=2){
+    if(!touchPinchStart)touchPinchStart=makePinchStart(points);
+    applyPinchPoints(points,touchPinchStart);
     return;
   }
-  pinchStart=null;
-  if(activeCanvasPointers.size===1){
-    const remaining=[...activeCanvasPointers.values()][0];
-    dragging=true;
-    dragX=remaining.x;dragY=remaining.y;
+  touchPinchStart=null;
+  if(points.length===1 && dragging){
+    panX+=points[0].x-dragX;panY+=points[0].y-dragY;
+    dragX=points[0].x;dragY=points[0].y;
+    clampPan();
+    if(frameBuffer.has(current))drawBitmap(frameBuffer.get(current));
+  }
+}
+function canvasTouchEnd(e){
+  e.preventDefault();
+  touchPoints=new Map(Array.from(e.touches).map(t=>[t.identifier,{x:t.clientX,y:t.clientY}]));
+  const points=[...touchPoints.values()].slice(0,2);
+  if(points.length>=2){
+    touchPinchStart=makePinchStart(points);
+    return;
+  }
+  touchPinchStart=null;
+  if(points.length===1){
+    dragging=true;dragX=points[0].x;dragY=points[0].y;
   }else{
     dragging=false;
+    updateViewportForZoom();
   }
 }
 function canvasDoubleTap(){
@@ -1231,6 +1267,10 @@ $("canvasWrap").addEventListener("pointerdown",canvasPointerDown);
 $("canvasWrap").addEventListener("pointermove",canvasPointerMove);
 $("canvasWrap").addEventListener("pointerup",canvasPointerUp);
 $("canvasWrap").addEventListener("pointercancel",canvasPointerUp);
+$("canvasWrap").addEventListener("touchstart",canvasTouchStart,{passive:false});
+$("canvasWrap").addEventListener("touchmove",canvasTouchMove,{passive:false});
+$("canvasWrap").addEventListener("touchend",canvasTouchEnd,{passive:false});
+$("canvasWrap").addEventListener("touchcancel",canvasTouchEnd,{passive:false});
 $("canvasWrap").addEventListener("dblclick",canvasDoubleTap);
 
 $("canvasWrap").addEventListener("wheel",e=>{
@@ -1243,7 +1283,7 @@ updateViewportForZoom();
 window.addEventListener("resize",updateViewportForZoom);
 window.addEventListener("orientationchange",updateViewportForZoom);
 </script>
-<script src="./markers.js?v=13"></script>
+<script src="./markers.js?v=14"></script>
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
