@@ -391,6 +391,15 @@
         touch-action:pan-y;
       }
 
+      /*
+       * MODIFICA: 30/11/2026 - 19:09
+       * DESCRIZIONE: abbassa il pannello marcatori in portrait sotto la riga contatore.
+       * MOTIVO: mantenere leggibili contatore frame/tempo e comandi della testata.
+       */
+      @media (orientation: portrait) and (max-width:600px) {
+        #markerPanel { top:112px; max-height:calc(100dvh - 190px); }
+      }
+
       @media (orientation: landscape) {
         #markerPanel {
           left:50%;
@@ -700,7 +709,7 @@
     function resetPanelPosition() {
       panel.style.left = "50%";
       panel.style.right = "auto";
-      panel.style.top = previousLandscape ? "20px" : "52px";
+      panel.style.top = previousLandscape ? "20px" : "112px";
       panel.style.transform = "translateX(-50%)";
       panel.style.height = "";
     }
@@ -729,7 +738,7 @@
     resizeHandle.addEventListener("pointermove", event => {
       if (!resizeStart) return;
       const minHeight = 220;
-      const maxHeight = window.innerHeight - (previousLandscape ? 40 : 130);
+      const maxHeight = window.innerHeight - (previousLandscape ? 40 : 190);
       const nextHeight = Math.max(minHeight, Math.min(
         maxHeight, resizeStart.height + event.clientY - resizeStart.y
       ));
