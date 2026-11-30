@@ -1,7 +1,13 @@
-const CACHE_NAME = "magem-videolab-root-2.2.5-stable-v1";
+const CACHE_NAME = "magem-videolab-root-2.3-stable-v1";
 const CACHE_PREFIX = "magem-videolab-root-";
+/*
+ * MODIFICA: 30/11/2026 - 18:22
+ * DESCRIZIONE: aggiorna la cache PWA alla release 2.3 e include il modulo marcatori.
+ * MOTIVO: garantire che l'app installata disponga anche del modulo necessario ai marker.
+ */
 const APP_SHELL = [
   "./index.html",
+  "./markers.js",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png"
