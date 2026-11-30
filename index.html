@@ -293,7 +293,12 @@ input[type=number]{width:92px;background:#111418;color:#fff;border:1px solid #5d
    * DESCRIZIONE: colloca il contatore frame/tempo sotto la testata in portrait.
    * MOTIVO: evitare la sovrapposizione con Marcatori e con la navigazione dei marker.
    */
-  #frameOverlay{position:fixed;top:80px;right:8px;left:auto;bottom:auto;z-index:49}
+  /*
+   * MODIFICA: 30/11/2026 - 19:12
+   * DESCRIZIONE: avvicina il contatore alla testata, sotto il pulsante Marcatori.
+   * MOTIVO: ridurre lo spazio verticale inutilizzato senza sovrapporre il pannello.
+   */
+  #frameOverlay{position:fixed;top:58px;right:8px;left:auto;bottom:auto;z-index:49}
   .controlsCard{position:fixed;inset:0;z-index:45;width:100%;height:100%;margin:0;padding:0;display:block;border:0;border-radius:0;background:transparent;box-shadow:none;pointer-events:none;transition:opacity .22s ease}
   .timelineCompact{display:none}
   .mainTransport,.speedTransport,.zoomTransport{position:absolute;display:flex;flex-wrap:nowrap;align-items:center;justify-content:center;gap:5px;margin:0;pointer-events:auto}
