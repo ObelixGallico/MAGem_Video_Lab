@@ -664,13 +664,68 @@ function clampPan(){
   panY=Math.max(-maxY,Math.min(maxY,panY));
 }
 
+// Pinch a due dita con mantenimento del punto osservato.
+const activeCanvasPointers = new Map();
+let pinchStart = null;
+
+function pointerDistance(a,b){
+  return Math.hypot(b.x-a.x,b.y-a.y);
+}
+function pointerMidpoint(a,b){
+  return {x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+}
+function beginPinch(){
+  const points=[...activeCanvasPointers.values()];
+  if(points.length<2){pinchStart=null;return;}
+  const wrap=$("canvasWrap").getBoundingClientRect();
+  const mid=pointerMidpoint(points[0],points[1]);
+  pinchStart={
+    distance:Math.max(1,pointerDistance(points[0],points[1])),
+    zoom,
+    midpoint:{x:mid.x-wrap.left,y:mid.y-wrap.top}
+  };
+  dragging=false;
+}
 function canvasPointerDown(e){
   if(!samples.length)return;
-  dragging=true;
-  dragX=e.clientX;dragY=e.clientY;
+  activeCanvasPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   try{$("canvasWrap").setPointerCapture(e.pointerId)}catch(_){}
+  if(activeCanvasPointers.size>=2){
+    beginPinch();
+  }else{
+    dragging=true;
+    dragX=e.clientX;dragY=e.clientY;
+  }
 }
 function canvasPointerMove(e){
+  if(!activeCanvasPointers.has(e.pointerId))return;
+  activeCanvasPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+
+  if(activeCanvasPointers.size>=2){
+    if(!pinchStart)beginPinch();
+    if(!pinchStart)return;
+    const points=[...activeCanvasPointers.values()];
+    const distance=pointerDistance(points[0],points[1]);
+    const nextZoom=Math.max(1,Math.min(5,
+      pinchStart.zoom*distance/pinchStart.distance
+    ));
+    const wrap=$("canvasWrap").getBoundingClientRect();
+    const mid=pointerMidpoint(points[0],points[1]);
+    const mx=mid.x-wrap.left-wrap.clientWidth/2;
+    const my=mid.y-wrap.top-wrap.clientHeight/2;
+    const ratio=nextZoom/zoom;
+    // Mantiene sotto il centro delle dita lo stesso punto dell'immagine.
+    panX=mx-(mx-panX)*ratio;
+    panY=my-(my-panY)*ratio;
+    zoom=nextZoom;
+    if(zoom===1){panX=0;panY=0}
+    updateViewportForZoom();
+    clampPan();
+    applyCanvasTransform();
+    if(frameBuffer.has(current))drawBitmap(frameBuffer.get(current));
+    return;
+  }
+
   if(!dragging)return;
   panX += e.clientX-dragX;
   panY += e.clientY-dragY;
@@ -678,8 +733,20 @@ function canvasPointerMove(e){
   clampPan();
   if(frameBuffer.has(current))drawBitmap(frameBuffer.get(current));
 }
-function canvasPointerUp(){
-  dragging=false;
+function canvasPointerUp(e){
+  activeCanvasPointers.delete(e.pointerId);
+  if(activeCanvasPointers.size>=2){
+    beginPinch();
+    return;
+  }
+  pinchStart=null;
+  if(activeCanvasPointers.size===1){
+    const remaining=[...activeCanvasPointers.values()][0];
+    dragging=true;
+    dragX=remaining.x;dragY=remaining.y;
+  }else{
+    dragging=false;
+  }
 }
 function canvasDoubleTap(){
   resetView();
@@ -1175,7 +1242,7 @@ updateViewportForZoom();
 window.addEventListener("resize",updateViewportForZoom);
 window.addEventListener("orientationchange",updateViewportForZoom);
 </script>
-<script src="./markers.js?v=12"></script>
+<script src="./markers.js?v=13"></script>
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
