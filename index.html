@@ -571,15 +571,8 @@ function drawBitmap(bitmap){
   const portraitCanvasZoom = window.matchMedia &&
     window.matchMedia("(orientation:portrait) and (max-width:600px)").matches;
 
-  // Portrait: lo zoom viene applicato al rettangolo canvas via CSS,
-  // così canvas e immagine crescono insieme. Landscape mantiene
-  // lo zoom interno già presente nella 2.2.3.
-  if(portraitCanvasZoom){
-    ctx.translate(canvas.width/2, canvas.height/2);
-  }else{
-    ctx.translate(canvas.width/2 + panX/fit, canvas.height/2 + panY/fit);
-    ctx.scale(zoom,zoom);
-  }
+  // Il disegno del frame resta sempre alla scala nativa.
+  // Zoom e pan vengono applicati una sola volta al canvas via CSS.
   ctx.rotate(rotation*Math.PI/180);
   ctx.drawImage(bitmap,-w/2,-h/2);
   ctx.restore();
@@ -628,17 +621,9 @@ function applyCanvasTransform(){
   const canvas=$("canvas");
   if(!canvas)return;
 
-  const portraitCanvasZoom = window.matchMedia &&
-    window.matchMedia("(orientation:portrait) and (max-width:600px)").matches;
-
-  if(portraitCanvasZoom){
-    // In portrait ingrandiamo il canvas completo, non soltanto i pixel
-    // disegnati al suo interno. Il pan resta espresso in pixel schermo.
-    canvas.style.transform=`translate(${panX}px, ${panY}px) scale(${zoom})`;
-  }else{
-    // In landscape conserviamo la gestione interna dello zoom della 2.2.3.
-    canvas.style.transform="none";
-  }
+  // Un'unica trasformazione CSS in entrambe le orientazioni.
+  // L'origine centrale mantiene il riferimento dello zoom.
+  canvas.style.transform=`translate(${panX}px, ${panY}px) scale(${zoom})`;
 }
 
 function resetView(){
@@ -1294,7 +1279,7 @@ updateViewportForZoom();
 window.addEventListener("resize",updateViewportForZoom);
 window.addEventListener("orientationchange",updateViewportForZoom);
 </script>
-<script src="./markers.js?v=15"></script>
+<script src="./markers.js?v=16"></script>
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
