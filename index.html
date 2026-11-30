@@ -682,7 +682,8 @@ function beginPinch(){
   pinchStart={
     distance:Math.max(1,pointerDistance(points[0],points[1])),
     zoom,
-    midpoint:{x:mid.x-wrap.left,y:mid.y-wrap.top}
+    midpoint:{x:mid.x-wrap.left,y:mid.y-wrap.top},
+    panX,panY
   };
   dragging=false;
 }
@@ -713,10 +714,10 @@ function canvasPointerMove(e){
     const mid=pointerMidpoint(points[0],points[1]);
     const mx=mid.x-wrap.left-wrap.clientWidth/2;
     const my=mid.y-wrap.top-wrap.clientHeight/2;
-    const ratio=nextZoom/zoom;
-    // Mantiene sotto il centro delle dita lo stesso punto dell'immagine.
-    panX=mx-(mx-panX)*ratio;
-    panY=my-(my-panY)*ratio;
+    // Il punto iniziale fra le dita segue il nuovo centro del pinch.
+    // Il riferimento resta fisso per tutta la gesture, evitando derive.
+    panX=mx-((pinchStart.midpoint.x-wrap.clientWidth/2-pinchStart.panX)/pinchStart.zoom)*nextZoom;
+    panY=my-((pinchStart.midpoint.y-wrap.clientHeight/2-pinchStart.panY)/pinchStart.zoom)*nextZoom;
     zoom=nextZoom;
     if(zoom===1){panX=0;panY=0}
     updateViewportForZoom();
