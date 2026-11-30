@@ -695,7 +695,7 @@ function applyPinchPoints(points, start){
   const mid=pointerMidpoint(points[0],points[1]);
   const mx=mid.x-wrap.left-wrap.clientWidth/2;
   const my=mid.y-wrap.top-wrap.clientHeight/2;
-  // Coordinate del viewport fotografate all'in'inizio del gesto:
+  // Coordinate del viewport fotografate all'inizio del gesto:
   // non dipendono da variazioni di layout durante il pinch.
   panX=mx-((start.midpoint.x-start.width/2-start.panX)/start.zoom)*nextZoom;
   panY=my-((start.midpoint.y-start.height/2-start.panY)/start.zoom)*nextZoom;
@@ -783,6 +783,9 @@ function canvasTouchEnd(e){
   }else{
     dragging=false;
     updateViewportForZoom();
+    clampPan();
+    applyCanvasTransform();
+    if(frameBuffer.has(current))drawBitmap(frameBuffer.get(current));
   }
 }
 function canvasDoubleTap(){
