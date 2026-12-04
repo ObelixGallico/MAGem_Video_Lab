@@ -63,6 +63,20 @@
     } finally { db.close(); }
   }
 
+  async function clearStoredDirectoryHandle() {
+    try {
+      const db = await openDirectoryDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(DIRECTORY_STORE, "readwrite");
+        tx.objectStore(DIRECTORY_STORE).delete("video-folder");
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+      });
+      db.close();
+    } catch (_) {}
+  }
+
   async function restoreDirectoryHandle() {
     try {
       const db = await openDirectoryDB();
@@ -140,7 +154,11 @@
       updateFolderStatus("Cartella video collegata e verificata. Il JSON sarà salvato accanto al filmato.");
       $m("markerStatus").textContent = "Cartella originale verificata.";
     } catch (error) {
-      updateFolderStatus(error.name === "AbortError" ? "Selezione cartella annullata." : "Cartella non collegata: " + error.message);
+      if (error.name !== "AbortError") {
+        directoryHandle = null;
+        await clearStoredDirectoryHandle();
+      }
+      updateFolderStatus(error.name === "AbortError" ? "Selezione cartella annullata." : "Cartella non collegata: " + error.message + ". Premi di nuovo per scegliere la cartella corretta.");
     }
   }
 
