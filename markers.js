@@ -30,6 +30,120 @@
     ).join("");
   }
 
+  /*
+   * MODIFICA: 04/12/2026 - 13:00
+   * DESCRIZIONE: collega in modo persistente la cartella originale del video e ne verifica l'identità.
+   * MOTIVO: salvare il JSON accanto al filmato, senza usare Download e senza associare file omonimi errati.
+   */
+  let directoryHandle = null;
+  const DIRECTORY_DB = "magem-videolab-folders";
+  const DIRECTORY_STORE = "handles";
+
+  function openDirectoryDB() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open(DIRECTORY_DB, 1);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains(DIRECTORY_STORE)) request.result.createObjectStore(DIRECTORY_STORE);
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  async function storeDirectoryHandle(handle) {
+    const db = await openDirectoryDB();
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(DIRECTORY_STORE, "readwrite");
+        tx.objectStore(DIRECTORY_STORE).put(handle, "video-folder");
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally { db.close(); }
+  }
+
+  async function restoreDirectoryHandle() {
+    try {
+      const db = await openDirectoryDB();
+      const handle = await new Promise((resolve, reject) => {
+        const tx = db.transaction(DIRECTORY_STORE, "readonly");
+        const request = tx.objectStore(DIRECTORY_STORE).get("video-folder");
+        request.onsuccess = () => resolve(request.result || null);
+        request.onerror = () => reject(request.error);
+      });
+      db.close();
+      if (handle) {
+        directoryHandle = handle;
+        updateFolderStatus("Cartella precedente memorizzata. Premi «Collega cartella video» per riattivare l'autorizzazione.");
+      }
+    } catch (error) {
+      updateFolderStatus("Memorizzazione cartella non disponibile: " + error.message);
+    }
+  }
+
+  function updateFolderStatus(message) {
+    const status = $m("folderStatus");
+    if (status) status.textContent = message;
+  }
+
+  async function verifyVideoInDirectory(handle) {
+    if (!fileObj || !videoHashPromise) throw new Error("Carica prima un video e attendi il calcolo SHA-256.");
+    const expectedHash = await videoHashPromise;
+    if (!expectedHash) throw new Error("Impronta SHA-256 non disponibile.");
+    const videoHandle = await handle.getFileHandle(fileObj.name);
+    const folderFile = await videoHandle.getFile();
+    if (folderFile.size !== fileObj.size || folderFile.lastModified !== fileObj.lastModified) {
+      throw new Error("Il file omonimo nella cartella scelta non coincide con il video caricato (dimensione o data modifica diverse).");
+    }
+    const folderHash = await calculateVideoSHA256(await folderFile.arrayBuffer());
+    if (folderHash !== expectedHash) throw new Error("Il contenuto del video nella cartella scelta non coincide: SHA-256 differente.");
+    return expectedHash;
+  }
+
+  async function connectVideoDirectory() {
+    if (!fileObj) {
+      updateFolderStatus("Carica prima il video da associare alla cartella.");
+      return;
+    }
+    try {
+      let handle = directoryHandle;
+      let permissionPromise;
+      if (handle) {
+        // La richiesta di permesso viene avviata direttamente dal gesto sul pulsante.
+        permissionPromise = handle.requestPermission({ mode: "readwrite" });
+      } else {
+        if (!window.showDirectoryPicker) throw new Error("Questo browser non supporta l'accesso diretto alle cartelle. Usa Chrome o Edge aggiornato.");
+        // showDirectoryPicker deve essere invocato direttamente dal gesto dell'utente.
+        permissionPromise = window.showDirectoryPicker({ mode: "readwrite" });
+      }
+      const result = await permissionPromise;
+      if (typeof result === "string") {
+        if (result !== "granted") {
+          directoryHandle = null;
+          updateFolderStatus("Autorizzazione non concessa. Premi di nuovo per scegliere la cartella.");
+          return;
+        }
+      } else {
+        handle = result;
+      }
+      if (!handle || typeof handle.getFileHandle !== "function") throw new Error("Cartella non disponibile.");
+      const permission = await handle.queryPermission({ mode: "readwrite" });
+      if (permission !== "granted") {
+        directoryHandle = null;
+        updateFolderStatus("Autorizzazione non concessa. Premi di nuovo per scegliere la cartella.");
+        return;
+      }
+      await verifyVideoInDirectory(handle);
+      await storeDirectoryHandle(handle);
+      directoryHandle = handle;
+      updateFolderStatus("Cartella video collegata e verificata. Il JSON sarà salvato accanto al filmato.");
+      $m("markerStatus").textContent = "Cartella originale verificata.";
+    } catch (error) {
+      updateFolderStatus(error.name === "AbortError" ? "Selezione cartella annullata." : "Cartella non collegata: " + error.message);
+    }
+  }
+
   function updateMarkerControls() {
     const save = $m("saveMarkers");
     const load = $m("loadMarkersBtn");
@@ -285,41 +399,63 @@
 
   async function saveJSON() {
     const video = identity();
-
     if (!video) {
       $m("markerStatus").textContent = "Carica prima un video.";
       return;
     }
-
     try {
+      if (!directoryHandle) throw new Error("Collega prima la cartella originale del video.");
+      const permission = await directoryHandle.queryPermission({ mode: "readwrite" });
+      if (permission !== "granted") throw new Error("Autorizzazione scaduta. Premi «Collega cartella video» per riattivarla.");
       if (!videoHashPromise) throw new Error("Impronta SHA-256 non ancora disponibile.");
       const hash = await videoHashPromise;
       if (!hash || !fileBuf) throw new Error("Impossibile verificare l'identità del video.");
+      await verifyVideoInDirectory(directoryHandle);
       video.sha256 = hash;
-
       const data = {
         format: "MAGem-VideoLab-Markers",
         schemaVersion: 3,
         video,
         markers: state.items
       };
-
-      const blob = new Blob(
-        [JSON.stringify(data, null, 2)],
-        { type: "application/json" }
-      );
-
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download =
-        fileObj.name.replace(/\.[^.]+$/, "") + ".marks.json";
-      link.click();
-
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const jsonName = fileObj.name.replace(/\.[^.]+$/, "") + ".marks.json";
+      let jsonHandle;
+      let existing = false;
+      try {
+        jsonHandle = await directoryHandle.getFileHandle(jsonName);
+        existing = true;
+      } catch (error) {
+        if (error.name !== "NotFoundError") throw error;
+      }
+      if (existing) {
+        const previousFile = await jsonHandle.getFile();
+        let previousData;
+        try { previousData = JSON.parse(await previousFile.text()); }
+        catch (_) { throw new Error("Esiste già un JSON non leggibile: non sarà sovrascritto."); }
+        if (previousData?.format !== "MAGem-VideoLab-Markers" ||
+            previousData?.schemaVersion !== 3 ||
+            previousData?.video?.sha256 !== hash ||
+            previousData?.video?.fileName !== video.fileName) {
+          throw new Error("Esiste già un JSON che non corrisponde con certezza a questo video. Non sarà sovrascritto.");
+        }
+        if (!window.confirm("Il file " + jsonName + " esiste già ed è associato a questo video. Vuoi aggiornarlo?")) {
+          $m("markerStatus").textContent = "Salvataggio annullato. Il JSON esistente è rimasto invariato.";
+          return;
+        }
+      } else {
+        jsonHandle = await directoryHandle.getFileHandle(jsonName, { create: true });
+      }
+      const writable = await jsonHandle.createWritable();
+      try {
+        await writable.write(JSON.stringify(data, null, 2));
+        await writable.close();
+      } catch (writeError) {
+        try { await writable.abort(); } catch (_) {}
+        throw writeError;
+      }
       markersDirty = false;
       updateMarkerControls();
-      $m("markerStatus").textContent = "JSON con impronta SHA-256 pronto per il salvataggio.";
+      $m("markerStatus").textContent = "JSON salvato nella cartella del video: " + jsonName;
     } catch (error) {
       $m("markerStatus").textContent = "Salvataggio non riuscito: " + error.message;
     }
@@ -629,11 +765,13 @@
       <label for="markerNote">Nota facoltativa</label>
       <textarea id="markerNote" maxlength="1000" readonly placeholder="Nota del Marker"></textarea>
       <div class="markerButtons">
+        <button id="connectFolderBtn" type="button">Collega cartella video</button>
         <button id="saveMarkers" type="button" hidden>Salva JSON</button>
         <button id="loadMarkersBtn" type="button">Carica JSON</button>
         <input id="loadMarkersFile" type="file"
           accept=".json,application/json" style="display:none">
       </div>
+      <div id="folderStatus" class="markerHint">Seleziona la cartella che contiene il video originale.</div>
 
       <div id="markerStatus" class="markerHint" hidden>
         Metti in pausa sul frame desiderato.
@@ -689,6 +827,8 @@
     $m("addMarker").onclick = () => insertionActive ? saveMarker() : beginMarker();
     $m("cancelMarker").onclick = cancelMarker;
     $m("saveMarkers").onclick = saveJSON;
+    $m("connectFolderBtn").onclick = connectVideoDirectory;
+    restoreDirectoryHandle();
 
     $m("loadMarkersBtn").onclick =
       () => $m("loadMarkersFile").click();
@@ -719,6 +859,7 @@
     });
 
     window.addEventListener("magVideoReady", () => {
+      updateFolderStatus(directoryHandle ? "Cartella memorizzata: premi «Collega cartella video» per verificarla e riattivare l'autorizzazione." : "Seleziona la cartella che contiene il video originale.");
       videoReady = true;
       videoSha256 = null;
       const sourceBuffer = fileBuf;
