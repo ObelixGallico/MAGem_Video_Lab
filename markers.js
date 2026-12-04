@@ -11,7 +11,24 @@
   let markersDirty = false;
   let jsonLoaded = false;
   let insertionActive = false, insertionFrame = null, selectedMarkerId = null, videoReady = false;
+  let videoSha256 = null;
+  let videoHashPromise = null;
   const $m = id => document.getElementById(id);
+
+  /*
+   * MODIFICA: 04/12/2026 - 11:26
+   * DESCRIZIONE: calcola l'impronta SHA-256 dei byte del video già caricati dal Player.
+   * MOTIVO: identificare il contenuto effettivo del filmato, indipendentemente dal nome file.
+   */
+  async function calculateVideoSHA256(buffer) {
+    if (!buffer || !window.crypto?.subtle) {
+      throw new Error("Calcolo SHA-256 non disponibile in questo contesto.");
+    }
+    const digest = await crypto.subtle.digest("SHA-256", buffer);
+    return Array.from(new Uint8Array(digest), byte =>
+      byte.toString(16).padStart(2, "0")
+    ).join("");
+  }
 
   function updateMarkerControls() {
     const save = $m("saveMarkers");
@@ -266,7 +283,7 @@
     showSelectedMarker();
   }
 
-  function saveJSON() {
+  async function saveJSON() {
     const video = identity();
 
     if (!video) {
@@ -274,29 +291,38 @@
       return;
     }
 
-    const data = {
-      format: "MAGem-VideoLab-Markers",
-      schemaVersion: 2,
-      video,
-      markers: state.items
-    };
+    try {
+      if (!videoHashPromise) throw new Error("Impronta SHA-256 non ancora disponibile.");
+      const hash = await videoHashPromise;
+      if (!hash || !fileBuf) throw new Error("Impossibile verificare l'identità del video.");
+      video.sha256 = hash;
 
-    const blob = new Blob(
-      [JSON.stringify(data, null, 2)],
-      { type: "application/json" }
-    );
+      const data = {
+        format: "MAGem-VideoLab-Markers",
+        schemaVersion: 3,
+        video,
+        markers: state.items
+      };
 
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download =
-      fileObj.name.replace(/\.[^.]+$/, "") + ".marks.json";
-    link.click();
+      const blob = new Blob(
+        [JSON.stringify(data, null, 2)],
+        { type: "application/json" }
+      );
 
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    markersDirty = false;
-    updateMarkerControls();
-    $m("markerStatus").textContent = "JSON pronto per il salvataggio.";
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download =
+        fileObj.name.replace(/\.[^.]+$/, "") + ".marks.json";
+      link.click();
+
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      markersDirty = false;
+      updateMarkerControls();
+      $m("markerStatus").textContent = "JSON con impronta SHA-256 pronto per il salvataggio.";
+    } catch (error) {
+      $m("markerStatus").textContent = "Salvataggio non riuscito: " + error.message;
+    }
   }
 
   async function loadJSON(file) {
@@ -305,19 +331,21 @@
       const expected = identity();
 
       if (!expected) throw Error("Carica prima il video.");
+      if (!videoHashPromise) throw Error("Impronta SHA-256 non disponibile.");
+      expected.sha256 = await videoHashPromise;
 
       if (
         data.format !== "MAGem-VideoLab-Markers" ||
-        data.schemaVersion !== 2 ||
+        data.schemaVersion !== 3 ||
         !data.video ||
         !Array.isArray(data.markers)
       ) {
-        throw Error("Formato JSON non riconosciuto.");
+        throw Error("Formato JSON non riconosciuto: è richiesto lo schema v3 con SHA-256.");
       }
 
       for (const key of [
         "fileName", "fileSize", "frameCount",
-        "timescale", "firstPts", "lastPts"
+        "timescale", "firstPts", "lastPts", "sha256"
       ]) {
         if (data.video[key] !== expected[key]) {
           throw Error("Il JSON non corrisponde al video: " + key);
@@ -681,6 +709,8 @@
       markersDirty = false;
       jsonLoaded = false;
       videoReady = false;
+      videoSha256 = null;
+      videoHashPromise = null;
       selectedMarkerId = null;
       if (insertionActive) finishInsertion();
       updateMarkerControls();
@@ -690,6 +720,20 @@
 
     window.addEventListener("magVideoReady", () => {
       videoReady = true;
+      videoSha256 = null;
+      const sourceBuffer = fileBuf;
+      videoHashPromise = calculateVideoSHA256(sourceBuffer).then(hash => {
+        if (sourceBuffer !== fileBuf) return null;
+        videoSha256 = hash;
+        updateMarkerControls();
+        $m("markerStatus").textContent = "Impronta SHA-256 calcolata.";
+        return hash;
+      }).catch(error => {
+        videoHashPromise = null;
+        $m("markerStatus").textContent = "Calcolo SHA-256 non riuscito: " + error.message;
+        updateMarkerControls();
+        return null;
+      });
       updateMarkerControls();
       showSelectedMarker();
     });
