@@ -3,7 +3,7 @@
  * DESCRIZIONE: rinnova la cache PWA per la ricerca automatica della cartella video e il caricamento del JSON associato.
  * MOTIVO: evitare che le installazioni esistenti continuino a utilizzare il modulo marcatori precedente e la gestione manuale della cartella.
  */
-const CACHE_NAME = "magem-videolab-root-2.3-dev-sha-folder-v2";
+const CACHE_NAME = "magem-videolab-root-2.3-dev-sha-folder-v3";
 const CACHE_PREFIX = "magem-videolab-root-";
 /*
  * MODIFICA: 30/11/2026 - 19:40
