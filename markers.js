@@ -181,50 +181,79 @@
     }
   }
 
+  /*
+   * MODIFICA: 04/12/2026 - 14:26
+   * DESCRIZIONE: riconosce le cartelle già autorizzate e conserva più riferimenti in IndexedDB.
+   * MOTIVO: caricare automaticamente il JSON del video, anche quando i filmati sono organizzati in cartelle diverse.
+   */
   async function connectVideoDirectory() {
     if (!fileObj) {
       updateFolderStatus("Carica prima un video.");
       return;
     }
-    try {
-      await directoryRestorePromise;
-      if (directoryHandles.length && !newFolderRequired) {
-        const expectedHash = await videoHashPromise;
-        let found = null;
-        for (const handle of directoryHandles) {
-          const permission = await handle.requestPermission({ mode: "readwrite" });
-          if (permission !== "granted") continue;
-          try {
-            await verifyVideoInDirectory(handle, expectedHash);
-            if (found) { found = null; break; }
-            found = handle;
-          } catch (_) {}
-        }
-        if (found) {
-          directoryHandle = found;
-          await loadMatchingJSON(directoryHandle);
-          updateFolderStatus("Cartella video riconosciuta e autorizzata. JSON gestito automaticamente.");
-          return;
-        }
-        newFolderRequired = true;
-        updateFolderStatus("Nessuna cartella già memorizzata contiene questo video. Premi ancora «Collega cartella video» per associare la nuova cartella.");
+
+    // Se il video appartiene a una nuova cartella, apriamo il selettore
+    // direttamente nel gesto dell'utente, prima di qualsiasi await.
+    if (!directoryHandles.length || newFolderRequired) {
+      if (!window.showDirectoryPicker) {
+        updateFolderStatus("Questo browser non supporta l'accesso diretto alle cartelle. Usa Chrome o Edge aggiornato.");
         return;
       }
+      let pickerPromise;
+      try {
+        pickerPromise = window.showDirectoryPicker({ mode: "readwrite" });
+      } catch (error) {
+        updateFolderStatus("Selezione cartella non disponibile: " + error.message);
+        return;
+      }
+      try {
+        const handle = await pickerPromise;
+        const permission = await handle.queryPermission({ mode: "readwrite" });
+        if (permission !== "granted") throw new Error("Autorizzazione di lettura/scrittura non concessa.");
+        const expectedHash = await videoHashPromise;
+        await verifyVideoInDirectory(handle, expectedHash);
+        await directoryRestorePromise;
+        await storeDirectoryHandle(handle);
+        directoryHandle = handle;
+        newFolderRequired = false;
+        await loadMatchingJSON(directoryHandle);
+        updateFolderStatus("Nuova cartella video associata e memorizzata. I prossimi caricamenti saranno riconosciuti automaticamente.");
+      } catch (error) {
+        updateFolderStatus(error.name === "AbortError" ? "Selezione cartella annullata." : "Cartella non collegata: " + error.message);
+      }
+      return;
+    }
 
-      if (!window.showDirectoryPicker) throw new Error("Questo browser non supporta l'accesso diretto alle cartelle. Usa Chrome o Edge aggiornato.");
-      // Il selettore viene aperto direttamente dal gesto sul pulsante.
-      const handle = await window.showDirectoryPicker({ mode: "readwrite" });
-      const permission = await handle.queryPermission({ mode: "readwrite" });
-      if (permission !== "granted") throw new Error("Autorizzazione di lettura/scrittura non concessa.");
+    // Per le cartelle già memorizzate, il gesto esplicito rinnova i permessi.
+    try {
+      await directoryRestorePromise;
       const expectedHash = await videoHashPromise;
-      await verifyVideoInDirectory(handle, expectedHash);
-      await storeDirectoryHandle(handle);
-      directoryHandle = handle;
-      newFolderRequired = false;
-      await loadMatchingJSON(directoryHandle);
-      updateFolderStatus("Nuova cartella video associata e memorizzata. I prossimi caricamenti saranno riconosciuti automaticamente.");
+      let found = null;
+      let ambiguous = false;
+      for (const handle of directoryHandles) {
+        const permission = await handle.requestPermission({ mode: "readwrite" });
+        if (permission !== "granted") continue;
+        try {
+          await verifyVideoInDirectory(handle, expectedHash);
+          if (found) {
+            ambiguous = true;
+            break;
+          }
+          found = handle;
+        } catch (_) {}
+      }
+      if (found && !ambiguous) {
+        directoryHandle = found;
+        await loadMatchingJSON(directoryHandle);
+        updateFolderStatus("Cartella video riconosciuta e autorizzata. JSON gestito automaticamente.");
+        return;
+      }
+      newFolderRequired = true;
+      updateFolderStatus(ambiguous
+        ? "Il video corrisponde a più cartelle memorizzate. Premi ancora «Collega cartella video» e seleziona quella corretta."
+        : "Nessuna cartella già memorizzata contiene questo video. Premi ancora «Collega cartella video» per associare la nuova cartella.");
     } catch (error) {
-      updateFolderStatus(error.name === "AbortError" ? "Selezione cartella annullata." : "Cartella non collegata: " + error.message);
+      updateFolderStatus("Autorizzazione della cartella non riuscita: " + error.message);
     }
   }
 
