@@ -126,14 +126,30 @@
    * MOTIVO: un singolo elemento non accessibile non deve interrompere l'esame
    * degli altri video della cartella; gli errori vengono conteggiati e descritti.
    */
+  /*
+   * MODIFICA: 04/12/2026 - 15:25
+   * DESCRIZIONE: aggiunge diagnostica non distruttiva dell'elenco restituito dal
+   * selettore cartelle Android, mostrando conteggi e nomi di esempio se non trova MP4.
+   * MOTIVO: distinguere cartella vuota/non enumerabile, file annidati e nomi/estensioni
+   * inattesi prima di scegliere un'ulteriore correzione.
+   */
   async function verifyVideoInDirectory(handle, expectedHash) {
     if (!fileObj || !expectedHash) throw new Error("Video o impronta SHA-256 non disponibili.");
     let matchedName = null;
     let videoCandidates = 0;
     let inaccessible = 0;
+    let totalEntries = 0;
+    let directoryEntries = 0;
+    const samples = [];
     try {
       for await (const [name, entry] of handle.entries()) {
-        if (entry.kind !== "file" || !/\\.mp4$/i.test(name)) continue;
+        totalEntries++;
+        if (samples.length < 8) samples.push((entry.kind === "directory" ? "[cartella] " : "[file] ") + name);
+        if (entry.kind === "directory") {
+          directoryEntries++;
+          continue;
+        }
+        if (!/\\.mp4$/i.test(name)) continue;
         videoCandidates++;
         try {
           const folderFile = await entry.getFile();
@@ -153,9 +169,9 @@
     }
     if (!matchedName) {
       if (inaccessible) {
-        throw new Error("Chrome ha individuato " + videoCandidates + " video MP4, ma non è riuscito a leggerne " + inaccessible + ". Controlla che la cartella sia accessibile e riprova.");
+        throw new Error("Elementi: " + totalEntries + " (cartelle: " + directoryEntries + "). MP4: " + videoCandidates + "; non leggibili: " + inaccessible + ". Esempi: " + (samples.join(" | ") || "nessuno") + ".");
       }
-      throw new Error("Nella cartella selezionata non è stato trovato un video con lo stesso contenuto (SHA-256). Video MP4 esaminati: " + videoCandidates + ".");
+      throw new Error("Elementi trovati: " + totalEntries + " (cartelle: " + directoryEntries + "). Video MP4 esaminati: " + videoCandidates + ". Esempi: " + (samples.join(" | ") || "nessuno") + ".");
     }
     return matchedName;
   }
