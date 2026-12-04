@@ -123,7 +123,7 @@
     if (!fileObj || !expectedHash) throw new Error("Video o impronta SHA-256 non disponibili.");
     let matchedName = null;
     for await (const [name, entry] of handle.entries()) {
-      if (entry.kind !== "file" || !/\\.mp4$/i.test(name)) continue;
+      if (entry.kind !== "file" || !/\.mp4$/i.test(name)) continue;
       const folderFile = await entry.getFile();
       if (folderFile.size !== fileObj.size) continue;
       const folderHash = await calculateVideoSHA256(await folderFile.arrayBuffer());
@@ -139,7 +139,7 @@
   async function loadMatchingJSON(handle, expectedHash) {
     const matchedName = directoryVideoFileName || await verifyVideoInDirectory(handle, expectedHash);
     directoryVideoFileName = matchedName;
-    const jsonName = matchedName.replace(/\\.[^.]+$/, "") + ".marks.json";
+    const jsonName = matchedName.replace(/\.[^.]+$/, "") + ".marks.json";
     try {
       const jsonHandle = await handle.getFileHandle(jsonName);
       const jsonFile = await jsonHandle.getFile();
@@ -548,7 +548,7 @@
         video,
         markers: state.items
       };
-    const jsonName = directoryVideoFileName.replace(/\\.[^.]+$/, "") + ".marks.json";
+    const jsonName = directoryVideoFileName.replace(/\.[^.]+$/, "") + ".marks.json";
       let jsonHandle;
       let existing = false;
       try {
