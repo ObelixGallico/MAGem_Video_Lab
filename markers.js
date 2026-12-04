@@ -119,20 +119,44 @@
    * MOTIVO: i video possono avere un nome identificativo/alias diverso dal nome
    * fisico (es. 1000064575.mp4 vs 20261124_185529.mp4).
    */
+  /*
+   * MODIFICA: 04/12/2026 - 15:11
+   * DESCRIZIONE: rende tollerante la scansione della cartella agli elementi che
+   * Android/Chrome non riesce temporaneamente a leggere tramite File System Access.
+   * MOTIVO: un singolo elemento non accessibile non deve interrompere l'esame
+   * degli altri video della cartella; gli errori vengono conteggiati e descritti.
+   */
   async function verifyVideoInDirectory(handle, expectedHash) {
     if (!fileObj || !expectedHash) throw new Error("Video o impronta SHA-256 non disponibili.");
     let matchedName = null;
-    for await (const [name, entry] of handle.entries()) {
-      if (entry.kind !== "file" || !/\.mp4$/i.test(name)) continue;
-      const folderFile = await entry.getFile();
-      if (folderFile.size !== fileObj.size) continue;
-      const folderHash = await calculateVideoSHA256(await folderFile.arrayBuffer());
-      if (folderHash === expectedHash) {
-        if (matchedName) throw new Error("Più file video con contenuto identico nella cartella: associazione ambigua.");
-        matchedName = name;
+    let videoCandidates = 0;
+    let inaccessible = 0;
+    try {
+      for await (const [name, entry] of handle.entries()) {
+        if (entry.kind !== "file" || !/\\.mp4$/i.test(name)) continue;
+        videoCandidates++;
+        try {
+          const folderFile = await entry.getFile();
+          if (folderFile.size !== fileObj.size) continue;
+          const folderHash = await calculateVideoSHA256(await folderFile.arrayBuffer());
+          if (folderHash === expectedHash) {
+            if (matchedName) throw new Error("Più file video con contenuto identico nella cartella: associazione ambigua.");
+            matchedName = name;
+          }
+        } catch (error) {
+          if (error.message === "Più file video con contenuto identico nella cartella: associazione ambigua.") throw error;
+          inaccessible++;
+        }
       }
+    } catch (error) {
+      throw new Error("Chrome non riesce a elencare il contenuto della cartella: " + error.message);
     }
-    if (!matchedName) throw new Error("Nella cartella selezionata non è stato trovato un video con lo stesso contenuto (SHA-256).");
+    if (!matchedName) {
+      if (inaccessible) {
+        throw new Error("Chrome ha individuato " + videoCandidates + " video MP4, ma non è riuscito a leggerne " + inaccessible + ". Controlla che la cartella sia accessibile e riprova.");
+      }
+      throw new Error("Nella cartella selezionata non è stato trovato un video con lo stesso contenuto (SHA-256). Video MP4 esaminati: " + videoCandidates + ".");
+    }
     return matchedName;
   }
 
