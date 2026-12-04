@@ -123,12 +123,12 @@
     return expectedHash;
   }
 
-  async function loadMatchingJSON(handle) {
+  async function loadMatchingJSON(handle, expectedHash) {
     const jsonName = fileObj.name.replace(/\.[^.]+$/, "") + ".marks.json";
     try {
       const jsonHandle = await handle.getFileHandle(jsonName);
       const jsonFile = await jsonHandle.getFile();
-      const loaded = await loadJSON(jsonFile);
+      const loaded = await loadJSON(jsonFile, expectedHash);
       if (loaded) updateFolderStatus("Video riconosciuto. JSON caricato automaticamente dalla sua cartella.");
     } catch (error) {
       if (error.name !== "NotFoundError") {
@@ -165,7 +165,7 @@
     if (matches.length === 1) {
       directoryHandle = matches[0];
       newFolderRequired = false;
-      await loadMatchingJSON(directoryHandle);
+      await loadMatchingJSON(directoryHandle, expectedHash);
       return;
     }
     directoryHandle = null;
@@ -216,7 +216,7 @@
         await storeDirectoryHandle(handle);
         directoryHandle = handle;
         newFolderRequired = false;
-        await loadMatchingJSON(directoryHandle);
+        await loadMatchingJSON(directoryHandle, expectedHash);
         updateFolderStatus("Nuova cartella video associata e memorizzata. I prossimi caricamenti saranno riconosciuti automaticamente.");
       } catch (error) {
         updateFolderStatus(error.name === "AbortError" ? "Selezione cartella annullata." : "Cartella non collegata: " + error.message);
@@ -572,14 +572,14 @@
     }
   }
 
-  async function loadJSON(file) {
+  async function loadJSON(file, knownHash) {
     try {
       const data = JSON.parse(await file.text());
       const expected = identity();
 
       if (!expected) throw Error("Carica prima il video.");
       if (!videoHashPromise) throw Error("Impronta SHA-256 non disponibile.");
-      expected.sha256 = await videoHashPromise;
+      expected.sha256 = knownHash || await videoHashPromise;
 
       if (
         data.format !== "MAGem-VideoLab-Markers" ||
