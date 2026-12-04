@@ -244,7 +244,7 @@
       }
       if (found && !ambiguous) {
         directoryHandle = found;
-        await loadMatchingJSON(directoryHandle);
+        await loadMatchingJSON(directoryHandle, expectedHash);
         updateFolderStatus("Cartella video riconosciuta e autorizzata. JSON gestito automaticamente.");
         return;
       }
