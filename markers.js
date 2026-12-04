@@ -264,8 +264,15 @@
       }
       try {
         const handle = await pickerPromise;
-        const permission = await handle.queryPermission({ mode: "readwrite" });
-        if (permission !== "granted") throw new Error("Autorizzazione di lettura/scrittura non concessa.");
+        /*
+         * MODIFICA: 04/12/2026 - 15:32
+         * DESCRIZIONE: richiede esplicitamente il permesso readwrite sul nuovo handle,
+         * invece di limitarsi a interrogare lo stato corrente.
+         * MOTIVO: dopo la selezione della cartella lo stato può essere "prompt";
+         * queryPermission non apre il consenso e non abilita la lettura/scrittura.
+         */
+        const permission = await handle.requestPermission({ mode: "readwrite" });
+        if (permission !== "granted") throw new Error("Autorizzazione di lettura/scrittura non concessa dal browser.");
         const expectedHash = await videoHashPromise;
         const matchedName = await verifyVideoInDirectory(handle, expectedHash);
         await directoryRestorePromise;
