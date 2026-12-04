@@ -36,6 +36,7 @@
    * MOTIVO: salvare il JSON accanto al filmato, senza usare Download e senza associare file omonimi errati.
    */
   let directoryHandle = null;
+  let directoryVideoFileName = null;
   let directoryHandles = [];
   let directoryRestorePromise = Promise.resolve();
   let newFolderRequired = false;
@@ -111,20 +112,34 @@
     if (status) status.textContent = message;
   }
 
+  /*
+   * MODIFICA: 04/12/2026 - 15:05
+   * DESCRIZIONE: individua il video nella cartella tramite SHA-256, senza richiedere
+   * che il nome locale coincida con quello mostrato dal selettore del Player.
+   * MOTIVO: i video possono avere un nome identificativo/alias diverso dal nome
+   * fisico (es. 1000064575.mp4 vs 20261124_185529.mp4).
+   */
   async function verifyVideoInDirectory(handle, expectedHash) {
     if (!fileObj || !expectedHash) throw new Error("Video o impronta SHA-256 non disponibili.");
-    const videoHandle = await handle.getFileHandle(fileObj.name);
-    const folderFile = await videoHandle.getFile();
-    if (folderFile.size !== fileObj.size || folderFile.lastModified !== fileObj.lastModified) {
-      throw new Error("Il file omonimo nella cartella non coincide con il video caricato (dimensione o data modifica diverse).");
+    let matchedName = null;
+    for await (const [name, entry] of handle.entries()) {
+      if (entry.kind !== "file" || !/\\.mp4$/i.test(name)) continue;
+      const folderFile = await entry.getFile();
+      if (folderFile.size !== fileObj.size) continue;
+      const folderHash = await calculateVideoSHA256(await folderFile.arrayBuffer());
+      if (folderHash === expectedHash) {
+        if (matchedName) throw new Error("Più file video con contenuto identico nella cartella: associazione ambigua.");
+        matchedName = name;
+      }
     }
-    const folderHash = await calculateVideoSHA256(await folderFile.arrayBuffer());
-    if (folderHash !== expectedHash) throw new Error("Il contenuto del video nella cartella non coincide: SHA-256 differente.");
-    return expectedHash;
+    if (!matchedName) throw new Error("Nella cartella selezionata non è stato trovato un video con lo stesso contenuto (SHA-256).");
+    return matchedName;
   }
 
   async function loadMatchingJSON(handle, expectedHash) {
-    const jsonName = fileObj.name.replace(/\.[^.]+$/, "") + ".marks.json";
+    const matchedName = directoryVideoFileName || await verifyVideoInDirectory(handle, expectedHash);
+    directoryVideoFileName = matchedName;
+    const jsonName = matchedName.replace(/\\.[^.]+$/, "") + ".marks.json";
     try {
       const jsonHandle = await handle.getFileHandle(jsonName);
       const jsonFile = await jsonHandle.getFile();
@@ -158,12 +173,13 @@
           permissionPending++;
           continue;
         }
-        await verifyVideoInDirectory(handle, expectedHash);
-        matches.push(handle);
+        const matchedName = await verifyVideoInDirectory(handle, expectedHash);
+        matches.push({ handle, matchedName });
       } catch (_) {}
     }
     if (matches.length === 1) {
-      directoryHandle = matches[0];
+      directoryHandle = matches[0].handle;
+      directoryVideoFileName = matches[0].matchedName;
       newFolderRequired = false;
       await loadMatchingJSON(directoryHandle, expectedHash);
       return;
@@ -211,10 +227,11 @@
         const permission = await handle.queryPermission({ mode: "readwrite" });
         if (permission !== "granted") throw new Error("Autorizzazione di lettura/scrittura non concessa.");
         const expectedHash = await videoHashPromise;
-        await verifyVideoInDirectory(handle, expectedHash);
+        const matchedName = await verifyVideoInDirectory(handle, expectedHash);
         await directoryRestorePromise;
         await storeDirectoryHandle(handle);
         directoryHandle = handle;
+        directoryVideoFileName = matchedName;
         newFolderRequired = false;
         await loadMatchingJSON(directoryHandle, expectedHash);
         updateFolderStatus("Nuova cartella video associata e memorizzata. I prossimi caricamenti saranno riconosciuti automaticamente.");
@@ -234,16 +251,17 @@
         const permission = await handle.requestPermission({ mode: "readwrite" });
         if (permission !== "granted") continue;
         try {
-          await verifyVideoInDirectory(handle, expectedHash);
+          const matchedName = await verifyVideoInDirectory(handle, expectedHash);
           if (found) {
             ambiguous = true;
             break;
           }
-          found = handle;
+          found = { handle, matchedName };
         } catch (_) {}
       }
       if (found && !ambiguous) {
-        directoryHandle = found;
+        directoryHandle = found.handle;
+        directoryVideoFileName = found.matchedName;
         await loadMatchingJSON(directoryHandle, expectedHash);
         updateFolderStatus("Cartella video riconosciuta e autorizzata. JSON gestito automaticamente.");
         return;
@@ -521,7 +539,8 @@
       if (!videoHashPromise) throw new Error("Impronta SHA-256 non ancora disponibile.");
       const hash = await videoHashPromise;
       if (!hash || !fileBuf) throw new Error("Impossibile verificare l'identità del video.");
-      await verifyVideoInDirectory(directoryHandle, hash);
+      directoryVideoFileName = await verifyVideoInDirectory(directoryHandle, hash);
+      video.fileName = directoryVideoFileName;
       video.sha256 = hash;
       const data = {
         format: "MAGem-VideoLab-Markers",
@@ -529,7 +548,7 @@
         video,
         markers: state.items
       };
-    const jsonName = fileObj.name.replace(/\.[^.]+$/, "") + ".marks.json";
+    const jsonName = directoryVideoFileName.replace(/\\.[^.]+$/, "") + ".marks.json";
       let jsonHandle;
       let existing = false;
       try {
@@ -545,8 +564,7 @@
         catch (_) { throw new Error("Esiste già un JSON non leggibile: non sarà sovrascritto."); }
         if (previousData?.format !== "MAGem-VideoLab-Markers" ||
             previousData?.schemaVersion !== 3 ||
-            previousData?.video?.sha256 !== hash ||
-            previousData?.video?.fileName !== video.fileName) {
+            previousData?.video?.sha256 !== hash) {
           throw new Error("Esiste già un JSON che non corrisponde con certezza a questo video. Non sarà sovrascritto.");
         }
         if (!window.confirm("Il file " + jsonName + " esiste già ed è associato a questo video. Vuoi aggiornarlo?")) {
@@ -591,7 +609,7 @@
       }
 
       for (const key of [
-        "fileName", "fileSize", "frameCount",
+        "fileSize", "frameCount",
         "timescale", "firstPts", "lastPts", "sha256"
       ]) {
         if (data.video[key] !== expected[key]) {
