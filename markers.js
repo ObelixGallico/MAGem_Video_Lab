@@ -149,7 +149,7 @@
           directoryEntries++;
           continue;
         }
-        if (!/\\.mp4$/i.test(name)) continue;
+        if (!/\.mp4$/i.test(name)) continue;
         videoCandidates++;
         try {
           const folderFile = await entry.getFile();
