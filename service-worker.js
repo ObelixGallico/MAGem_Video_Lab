@@ -1,13 +1,13 @@
-const CACHE_NAME = "magem-videolab-root-2.3-stable-v2";
+const CACHE_NAME = "magem-videolab-root-2.3-dev-sha256-v1";
 const CACHE_PREFIX = "magem-videolab-root-";
 /*
  * MODIFICA: 30/11/2026 - 19:40
- * DESCRIZIONE: rinnova la cache PWA per la revisione portrait e precache il modulo marcatori con la stessa query usata dall'app.
- * MOTIVO: assicurare l'aggiornamento dell'app shell e del modulo marcatori nelle installazioni esistenti.
+ * DESCRIZIONE: rinnova la cache PWA per il modulo marcatori con supporto all'identità SHA-256 e aggiorna la relativa query.
+ * MOTIVO: evitare che le installazioni esistenti continuino a utilizzare il modulo marcatori precedente.
  */
 const APP_SHELL = [
   "./index.html",
-  "./markers.js?v=19",
+  "./markers.js?v=20",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png"
