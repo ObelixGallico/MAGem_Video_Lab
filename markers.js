@@ -124,7 +124,7 @@
   }
 
   async function loadMatchingJSON(handle) {
-    const jsonName = fileObj.name.replace(/\\.[^.]+$/, "") + ".marks.json";
+    const jsonName = fileObj.name.replace(/\.[^.]+$/, "") + ".marks.json";
     try {
       const jsonHandle = await handle.getFileHandle(jsonName);
       const jsonFile = await jsonHandle.getFile();
@@ -500,7 +500,7 @@
         video,
         markers: state.items
       };
-      const jsonName = fileObj.name.replace(/\.[^.]+$/, "") + ".marks.json";
+    const jsonName = fileObj.name.replace(/\.[^.]+$/, "") + ".marks.json";
       let jsonHandle;
       let existing = false;
       try {
