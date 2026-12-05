@@ -562,7 +562,17 @@
       if (!videoHashPromise) throw new Error("Impronta SHA-256 non ancora disponibile.");
       const hash = await videoHashPromise;
       if (!hash || !fileBuf) throw new Error("Impossibile verificare l'identità del video.");
-      directoryVideoFileName = await verifyVideoInDirectory(directoryHandle, hash);
+      // Verifica soltanto il file già identificato nella cartella: evita una
+      // nuova scansione di tutti i video a ogni salvataggio.
+      const currentVideoHandle = await directoryHandle.getFileHandle(directoryVideoFileName);
+      const currentVideoFile = await currentVideoHandle.getFile();
+      if (currentVideoFile.size !== fileObj.size) {
+        throw new Error("Il video nella cartella è cambiato dopo il caricamento.");
+      }
+      const currentVideoHash = await calculateVideoSHA256(await currentVideoFile.arrayBuffer());
+      if (currentVideoHash !== hash) {
+        throw new Error("Il contenuto del video nella cartella è cambiato dopo il caricamento.");
+      }
       video.fileName = directoryVideoFileName;
       video.sha256 = hash;
       const data = {
@@ -986,7 +996,7 @@
     setInsertionMode(false);
     updateMarkerControls();
 
-    $m("file").addEventListener("change", () => {
+    function resetForNewVideo() {
       state.items = [];
       markersDirty = false;
       jsonLoaded = false;
@@ -994,13 +1004,17 @@
       videoSha256 = null;
       videoHashPromise = null;
       directoryHandle = null;
+      directoryVideoFileName = null;
       newFolderRequired = false;
       selectedMarkerId = null;
       if (insertionActive) finishInsertion();
       updateMarkerControls();
       showSelectedMarker();
       render();
-    });
+    }
+
+    $m("file").addEventListener("change", resetForNewVideo);
+    window.addEventListener("magemVideoSelectionStarted", resetForNewVideo);
 
     window.addEventListener("magVideoReady", () => {
       updateFolderStatus("Calcolo identità del video e ricerca automatica della cartella memorizzata…");
@@ -1011,8 +1025,20 @@
         if (sourceBuffer !== fileBuf) return null;
         videoSha256 = hash;
         updateMarkerControls();
-        $m("markerStatus").textContent = "Impronta SHA-256 calcolata. Ricerca del JSON associato…";
-        await autoFindVideoDirectory(hash);
+        const folderContext = window.__magemFolderFirstContext;
+        if (folderContext?.handle && folderContext?.fileName) {
+          // Il video è stato scelto direttamente dalla cartella: non serve
+          // scandire tutti i video né confrontarne gli hash.
+          await directoryRestorePromise;
+          directoryHandle = folderContext.handle;
+          directoryVideoFileName = folderContext.fileName;
+          await storeDirectoryHandle(directoryHandle);
+          await loadMatchingJSON(directoryHandle, hash);
+          updateFolderStatus("Video aperto dalla cartella selezionata. JSON cercato direttamente per nome e verificato tramite SHA-256.");
+        } else {
+          $m("markerStatus").textContent = "Impronta SHA-256 calcolata. Ricerca del JSON associato…";
+          await autoFindVideoDirectory(hash);
+        }
         return hash;
       }).catch(error => {
         videoHashPromise = null;
