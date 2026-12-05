@@ -1,9 +1,9 @@
 /*
- * MODIFICA: 04/12/2026 - 13:00
- * DESCRIZIONE: rinnova la cache PWA per la ricerca automatica della cartella video e il caricamento del JSON associato.
- * MOTIVO: evitare che le installazioni esistenti continuino a utilizzare il modulo marcatori precedente e la gestione manuale della cartella.
+ * MODIFICA: 06/12/2026
+ * DESCRIZIONE: crea una cache PWA isolata per il flusso sperimentale di selezione cartella prima del video.
+ * MOTIVO: consentire il collaudo del nuovo flusso senza riutilizzare risorse PWA memorizzate dalle versioni precedenti.
  */
-const CACHE_NAME = "magem-videolab-root-2.3-dev-permission-request-v6";
+const CACHE_NAME = "magem-videolab-root-2.3-folder-first-v1";
 const CACHE_PREFIX = "magem-videolab-root-";
 /*
  * MODIFICA: 30/11/2026 - 19:40
@@ -12,7 +12,7 @@ const CACHE_PREFIX = "magem-videolab-root-";
  */
 const APP_SHELL = [
   "./index.html",
-  "./markers.js?v=22",
+  "./markers.js?v=29",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png"
