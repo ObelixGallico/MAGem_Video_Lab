@@ -362,6 +362,9 @@ input[type=number]{width:92px;background:#111418;color:#fff;border:1px solid #5d
     <h1>MAGem VideoLab</h1>
     <span id="buildVersion" aria-label="Versione stabile">v2.3 · BASE STABILE</span>
   </div>
+  <button id="chooseFolderBtn" type="button" class="fileBtn">Apri cartella</button>
+  <select id="folderVideoSelect" aria-label="Video nella cartella" hidden style="max-width:145px;background:#191c21;color:#fff;border:1px solid #646b74;border-radius:7px;padding:6px"></select>
+  <button id="openFolderVideoBtn" type="button" hidden>Apri video</button>
   <div class="headerFile">
     <input id="file" type="file" accept="video/mp4,video/*">
     <label for="file" class="fileBtn">Scegli video</label>
@@ -429,6 +432,74 @@ input[type=number]{width:92px;background:#111418;color:#fff;border:1px solid #5d
 "use strict";
 // v2.2.5 BASE STABILE: zoom canvas in portrait; zoom interno in landscape. 
 const $=id=>document.getElementById(id);
+
+/*
+ * SPERIMENTAZIONE folder-first:
+ * la cartella viene scelta prima del video; il File viene ricavato dal relativo
+ * FileSystemFileHandle, così file.name corrisponde al nome esposto nella cartella.
+ * Il riferimento cartella/nome viene passato al modulo marker per caricare il JSON
+ * senza scandire e calcolare l'hash di tutti i video presenti.
+ */
+let folderVideoFiles = new Map();
+let selectedFolderHandle = null;
+
+$("chooseFolderBtn").addEventListener("click", async () => {
+  if (!window.showDirectoryPicker) {
+    $("status").textContent = "Questo browser non supporta la selezione diretta delle cartelle.";
+    return;
+  }
+  let pickerPromise;
+  try {
+    // Deve essere chiamato direttamente dal gesto dell'utente, prima di ogni await.
+    pickerPromise = window.showDirectoryPicker({ mode: "readwrite" });
+  } catch (error) {
+    $("status").textContent = "Apertura cartella non riuscita: " + error.message;
+    return;
+  }
+  try {
+    const handle = await pickerPromise;
+    const permission = await handle.requestPermission({ mode: "readwrite" });
+    if (permission !== "granted") throw new Error("Autorizzazione di lettura/scrittura non concessa.");
+    const found = [];
+    for await (const [name, entry] of handle.entries()) {
+      if (entry.kind !== "file" || !/\.(mp4|m4v|mov)$/i.test(name)) continue;
+      try {
+        const file = await entry.getFile();
+        found.push({ name, file });
+      } catch (_) {}
+    }
+    if (!found.length) throw new Error("Nessun video MP4/M4V/MOV accessibile nella cartella selezionata.");
+    selectedFolderHandle = handle;
+    folderVideoFiles = new Map(found.map(item => [item.name, item.file]));
+    const select = $("folderVideoSelect");
+    select.replaceChildren();
+    found.sort((a,b) => a.name.localeCompare(b.name, undefined, { numeric:true }));
+    for (const item of found) {
+      const option = document.createElement("option");
+      option.value = item.name;
+      option.textContent = item.name;
+      select.append(option);
+    }
+    select.hidden = false;
+    $("openFolderVideoBtn").hidden = false;
+    $("status").textContent = found.length + " video trovati. Scegli quello da aprire.";
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    $("status").textContent = "Selezione cartella non riuscita: " + error.message;
+  }
+});
+
+$("openFolderVideoBtn").addEventListener("click", () => {
+  const fileName = $("folderVideoSelect").value;
+  const file = folderVideoFiles.get(fileName);
+  if (!file || !selectedFolderHandle) {
+    $("status").textContent = "Seleziona prima un video valido.";
+    return;
+  }
+  window.__magemSelectedFile = file;
+  window.__magemFolderFirstContext = { handle: selectedFolderHandle, fileName };
+  $("an").click();
+});
 
 const fullscreenButton=$("fullscreenBtn");
 if(fullscreenButton){
@@ -1166,11 +1237,14 @@ document.addEventListener("keydown",e=>{
 $("file").addEventListener("change",()=>{
   const file=$("file").files[0];
   if(!file)return;
+  window.__magemSelectedFile = null;
+  window.__magemFolderFirstContext = null;
   $("an").click();
 });
 $("an").onclick=async()=>{
-  const file=$("file").files[0];
-  if(!file){$("status").textContent="Seleziona un video.";return}
+  const file=window.__magemSelectedFile || $("file").files[0];
+  if(!file){$("status").textContent="Seleziona una cartella e un video, oppure usa Scegli video.";return}
+  window.dispatchEvent(new Event("magemVideoSelectionStarted"));
   stopHold();playing=false;playToken++;
   closeDecoder();clearFrameBuffer();
   $("status").textContent="Analisi…";
