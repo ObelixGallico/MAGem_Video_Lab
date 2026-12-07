@@ -415,8 +415,6 @@
           const returnedHash = await calculateVideoSHA256(await result.file.arrayBuffer());
           if (updatedHash !== returnedHash) throw new Error("Verifica fallita dopo la scrittura del MP4. La copia di sicurezza è disponibile: " + backupName);
           fileObj = updatedFile;
-          fileBuf = await updatedFile.arrayBuffer();
-          fileBuf.fileStart = 0;
           window.__magemSelectedFile = updatedFile;
           window.__magemFolderFirstContext = { handle: directoryHandle, fileName: directoryVideoFileName };
           window.__magemId = magemId;
