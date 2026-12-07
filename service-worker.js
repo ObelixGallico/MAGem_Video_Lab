@@ -3,7 +3,7 @@
  * DESCRIZIONE: aggiorna la cache DEV e precache il modulo MAGem_ID insieme ai moduli marker aggiornati.
  * MOTIVO: evitare che la PWA utilizzi script precedenti dopo l'aggiornamento dell'architettura v0.2.
  */
-const CACHE_NAME = "magem-videolab-root-2.4-architecture-v02-dev-5";
+const CACHE_NAME = "magem-videolab-root-2.4-architecture-v02-dev-6";
 const CACHE_PREFIX = "magem-videolab-root-";
 /*
  * MODIFICA: 30/11/2026 - 19:40
@@ -13,7 +13,7 @@ const CACHE_PREFIX = "magem-videolab-root-";
 const APP_SHELL = [
   "./index.html",
   "./mp4-magem-id.js?v=3",
-  "./markers.js?v=22",
+  "./markers.js?v=23",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png"
