@@ -61,15 +61,11 @@
   }
 
   /*
-   * MODIFICA: 04/12/2026 - 13:00
-   * DESCRIZIONE: collega in modo persistente la cartella originale del video e ne verifica l'identità.
-   * MOTIVO: salvare il JSON accanto al filmato, senza usare Download e senza associare file omonimi errati.
+   * MODIFICA: 07/12/2026 - 21:44 (Europe/Rome)
+   * DESCRIZIONE: conserva il riferimento diretto alla cartella autorizzata e al solo video scelto.
+   * MOTIVO: il flusso non cerca il video scandendo la cartella; la corrispondenza viene verificata
+   *         sul singolo handle selezionato e il JSON viene letto accanto a quel file.
    */
-  // MODIFICA: 07/12/2026 - 20:13 (Europe/Rome)
-  // DESCRIZIONE: usa esclusivamente il riferimento alla cartella e al file selezionati
-  //              nel flusso cartella-prima-del-video; nessuna persistenza IndexedDB.
-  // MOTIVO: applicare l'architettura v0.2: scrittura MP4/JSON nella cartella autorizzata,
-  //         identificando direttamente il file scelto senza scansioni/hash degli altri video.
   let directoryHandle = null;
   let directoryVideoFileName = null;
 
@@ -78,27 +74,6 @@
     if (status) status.textContent = message;
   }
 
-  /*
-   * MODIFICA: 04/12/2026 - 15:05
-   * DESCRIZIONE: individua il video nella cartella tramite SHA-256, senza richiedere
-   * che il nome locale coincida con quello mostrato dal selettore del Player.
-   * MOTIVO: i video possono avere un nome identificativo/alias diverso dal nome
-   * fisico (es. 1000064575.mp4 vs 20261124_185529.mp4).
-   */
-  /*
-   * MODIFICA: 04/12/2026 - 15:11
-   * DESCRIZIONE: rende tollerante la scansione della cartella agli elementi che
-   * Android/Chrome non riesce temporaneamente a leggere tramite File System Access.
-   * MOTIVO: un singolo elemento non accessibile non deve interrompere l'esame
-   * degli altri video della cartella; gli errori vengono conteggiati e descritti.
-   */
-  /*
-   * MODIFICA: 04/12/2026 - 15:25
-   * DESCRIZIONE: aggiunge diagnostica non distruttiva dell'elenco restituito dal
-   * selettore cartelle Android, mostrando conteggi e nomi di esempio se non trova MP4.
-   * MOTIVO: distinguere cartella vuota/non enumerabile, file annidati e nomi/estensioni
-   * inattesi prima di scegliere un'ulteriore correzione.
-   */
   async function loadMatchingJSON(handle, expectedHash) {
     if (!directoryVideoFileName) throw new Error("Nome del video selezionato non disponibile.");
     const videoHandle = await handle.getFileHandle(directoryVideoFileName);
