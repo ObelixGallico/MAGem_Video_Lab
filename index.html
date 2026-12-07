@@ -1230,9 +1230,12 @@ async function analyzeVideoFile(file){
     fileObj=file;
     fileBuf=await file.arrayBuffer();fileBuf.fileStart=0;
     window.MAGemVideoMAGemId = null;
+    window.MAGemVideoRecordingDate = null;
     window.MAGemVideoMetadataError = null;
     try {
-      window.MAGemVideoMAGemId = window.MAGemMP4Metadata.read(new Uint8Array(fileBuf));
+      const metadataBytes = new Uint8Array(fileBuf);
+      window.MAGemVideoMAGemId = window.MAGemMP4Metadata.read(metadataBytes);
+      window.MAGemVideoRecordingDate = window.MAGemMP4Metadata.readRecordingDate(metadataBytes);
     } catch (metadataError) {
       window.MAGemVideoMetadataError = metadataError.message;
     }
@@ -1382,8 +1385,8 @@ updateViewportForZoom();
 window.addEventListener("resize",updateViewportForZoom);
 window.addEventListener("orientationchange",updateViewportForZoom);
 </script>
-<script src="./mp4-magem-id.js?v=1"></script>
-<script src="./markers.js?v=20"></script>
+<script src="./mp4-magem-id.js?v=2"></script>
+<script src="./markers.js?v=21"></script>
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
