@@ -451,7 +451,7 @@
 
       /*
        * MODIFICA: 08/12/2026 - 00:17
-       * DESCRIZIONE: sospende il caricamento dei marker quando SHA-256 cambia, pur aggiornando l'impronta nel JSON.
+       * DESCRIZIONE: registra nel JSON markerReviewRequired e sospende il caricamento dei marker quando SHA-256 cambia.
        * MOTIVO: non assumere che marker precedenti restino validi dopo una modifica del contenuto MP4.
        */
       if (data.markerReviewRequired === true) {
