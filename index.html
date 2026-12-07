@@ -463,6 +463,12 @@ const videoButton = $("videoBtn");
 let selectedDirectoryHandle = null;
 let selectedVideoHandle = null;
 
+if (!window.showDirectoryPicker) {
+  videoButton.disabled = false;
+  directoryButton.disabled = true;
+  $("folderStatus").textContent = "Browser senza accesso diretto alle cartelle: apertura video in sola lettura.";
+}
+
 directoryButton.addEventListener("click", async () => {
   try {
     if (!window.showDirectoryPicker) throw new Error("Questo browser non consente l'accesso diretto alle cartelle.");
@@ -480,7 +486,15 @@ directoryButton.addEventListener("click", async () => {
 
 videoButton.addEventListener("click", async () => {
   try {
-    if (!selectedDirectoryHandle) throw new Error("Prima scegli la cartella che contiene il video.");
+    if (!selectedDirectoryHandle) {
+      if (!window.showDirectoryPicker) {
+        window.MAGemVideoFileHandle = null;
+        $("file").click();
+        $("folderStatus").textContent = "Video aperto senza accesso alla cartella: salvataggio JSON diretto non disponibile.";
+        return;
+      }
+      throw new Error("Prima scegli la cartella che contiene il video.");
+    }
     if (!window.showOpenFilePicker) {
       window.MAGemVideoFileHandle = null;
       $("file").click();
@@ -1241,7 +1255,10 @@ document.addEventListener("keydown",e=>{
 
 $("file").addEventListener("change",()=>{
   const file=$("file").files[0];
-  if(file) analyzeVideoFile(file);
+  if(file) {
+    $("folderStatus").textContent = "Video selezionato: " + file.name + " · salvataggio diretto non disponibile.";
+    analyzeVideoFile(file);
+  }
 });
 $("an").onclick=()=>analyzeVideoFile($("file").files[0]);
 
