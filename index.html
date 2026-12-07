@@ -443,12 +443,13 @@ directoryButton.addEventListener("click", async () => {
     if (!window.showDirectoryPicker) throw new Error("Questo browser non consente l'accesso diretto alle cartelle.");
     const handle = await window.showDirectoryPicker({ mode: "readwrite" });
     selectedDirectoryHandle = handle;
+    selectedVideoHandle = null;
     window.MAGemVideoDirectoryHandle = handle;
+    window.MAGemVideoFileHandle = null;
     videoButton.disabled = false;
-    $("folderStatus").textContent = "Cartella autorizzata: " + handle.name;
-    $("status").textContent = "Cartella pronta. Ora scegli il video.";
+    $("folderStatus").textContent = "Cartella autorizzata: " + handle.name + " · ora scegli il video.";
   } catch (error) {
-    if (error.name !== "AbortError") $("status").textContent = "Cartella non autorizzata: " + error.message;
+    if (error.name !== "AbortError") $("folderStatus").textContent = "Cartella non autorizzata: " + error.message;
   }
 });
 
@@ -456,8 +457,9 @@ videoButton.addEventListener("click", async () => {
   try {
     if (!selectedDirectoryHandle) throw new Error("Prima scegli la cartella che contiene il video.");
     if (!window.showOpenFilePicker) {
+      window.MAGemVideoFileHandle = null;
       $("file").click();
-      $("status").textContent = "Selezione diretta non disponibile: il salvataggio nella cartella non sarà attivo.";
+      $("folderStatus").textContent = "Selezione compatibile non disponibile: il video si aprirà, ma non sarà possibile salvare il JSON nella cartella.";
       return;
     }
     const [pickedHandle] = await window.showOpenFilePicker({
@@ -472,10 +474,10 @@ videoButton.addEventListener("click", async () => {
     selectedVideoHandle = authorizedHandle;
     window.MAGemVideoFileHandle = authorizedHandle;
     const file = await authorizedHandle.getFile();
-    $("status").textContent = "Video selezionato. Analisi…";
+    $("folderStatus").textContent = "Video selezionato: " + file.name + " · analisi in corso…";
     await analyzeVideoFile(file);
   } catch (error) {
-    if (error.name !== "AbortError") $("status").textContent = "Selezione video non riuscita: " + error.message;
+    if (error.name !== "AbortError") $("folderStatus").textContent = "Selezione video non riuscita: " + error.message;
   }
 });
 
