@@ -335,6 +335,10 @@
   }
 
   /*
+   * MODIFICA: 08/12/2026 - 00:17
+   * DESCRIZIONE: mantiene separato il buffer MP4 usato dal Player dal file fisico aggiornato nei metadati.
+   * MOTIVO: preservare gli offset dei sample già analizzati quando l'inserimento del tag sposta mdat.
+   *
    * Il buffer del Player resta quello originario: i suoi offset di sample sono
    * riferiti alla disposizione MP4 letta all'apertura. Il file aggiornato viene
    * restituito separatamente per verifica e SHA-256, senza alterare la riproduzione corrente.
