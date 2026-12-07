@@ -10,6 +10,7 @@
   const state = { items: [] };
   let markersDirty = false;
   let jsonLoaded = false;
+  let markerStructureConflict = false;
   let insertionActive = false, insertionFrame = null, selectedMarkerId = null, videoReady = false;
   const $m = id => document.getElementById(id);
 
@@ -27,7 +28,7 @@
     if (next) next.hidden = !hasMarkers;
     if (button) { button.hidden = false; button.disabled = !videoReady; }
     const add = $m("addMarker");
-    if (add) add.disabled = !insertionActive && (!videoReady || state.items.some(m => m.frame === current));
+    if (add) add.disabled = !insertionActive && (!videoReady || markerStructureConflict || state.items.some(m => m.frame === current));
   }
 
   function markMarkersChanged() {
@@ -436,6 +437,7 @@
       if (!structureMatches) {
         markersDirty = false;
         jsonLoaded = false;
+        markerStructureConflict = true;
         $m("markerStatus").textContent =
           "SHA-256 aggiornata e marker conservati nel JSON. La struttura temporale del video è cambiata: caricamento dei marker sospeso, in attesa di una regola specifica.";
         updateMarkerControls();
@@ -450,12 +452,14 @@
       selectedMarkerId = null;
       markersDirty = false;
       jsonLoaded = true;
+      markerStructureConflict = false;
       updateMarkerControls();
       render();
       $m("markerStatus").textContent =
         "Caricati " + state.items.length + " marker dal JSON associato al MAGem_ID.";
     } catch (error) {
       jsonLoaded = false;
+      markerStructureConflict = true;
       $m("markerStatus").textContent = "Gestione JSON non riuscita: " + error.message;
       updateMarkerControls();
     }
@@ -468,6 +472,10 @@
 
     if (!video) {
       $m("markerStatus").textContent = "Carica prima un video.";
+      return;
+    }
+    if (markerStructureConflict) {
+      $m("markerStatus").textContent = "Salvataggio sospeso: prima occorre risolvere la discordanza tra JSON e struttura del video.";
       return;
     }
     if (!directory || !fileHandle) {
@@ -488,8 +496,14 @@
         }
         id = makeMagemId();
         videoFile = await assignMagemId(fileHandle, id);
-      } else if (jsonHandle && !jsonLoaded) {
-        throw Error("Il JSON esistente non è stato caricato o verificato. Non verrà sovrascritto.");
+      } else if (jsonHandle) {
+        const existingData = JSON.parse(await (await jsonHandle.getFile()).text());
+        if (existingData.MAGem_ID !== id || existingData.schemaVersion !== 3) {
+          throw Error("Il JSON esistente non contiene lo stesso MAGem_ID e schema atteso. Non verrà sovrascritto.");
+        }
+        if (!jsonLoaded) {
+          throw Error("Il JSON esistente non è stato caricato o verificato. Non verrà sovrascritto.");
+        }
       }
 
       const sha256 = await sha256File(videoFile);
@@ -888,6 +902,7 @@
       state.items = [];
       markersDirty = false;
       jsonLoaded = false;
+      markerStructureConflict = false;
       videoReady = false;
       selectedMarkerId = null;
       if (insertionActive) finishInsertion();
