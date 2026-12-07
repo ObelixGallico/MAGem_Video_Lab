@@ -540,10 +540,12 @@ $("writeMAGemIdBtn").addEventListener("click", async () => {
     const result = await writeMAGemId(window.__magemSelectedFile, null, message => {
       status.textContent = message;
     });
+    window.__magemId = result.magemId;
+    window.dispatchEvent(new CustomEvent("magemMetadataUpdated", { detail: { MAGem_ID: result.magemId } }));
     if (result.changed) {
       const originalHandle = await selectedFolderHandle.getFileHandle(selectedName);
       const originalFile = await originalHandle.getFile();
-      const backupStamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 15);
+      const backupStamp = new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 14);
       const backupName = selectedName.replace(/(\.[^.]+)$/, ".magem-backup-" + backupStamp + "$1");
       const backupHandle = await selectedFolderHandle.getFileHandle(backupName, { create: true });
       const backupWritable = await backupHandle.createWritable();
