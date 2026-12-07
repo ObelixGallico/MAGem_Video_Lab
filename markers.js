@@ -279,9 +279,9 @@
       p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
   }
 
-  async function sha256File(file) {
+  async function sha256Buffer(buffer) {
     if (!window.crypto?.subtle) throw Error("SHA-256 non disponibile in questo contesto.");
-    const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+    const digest = await crypto.subtle.digest("SHA-256", buffer);
     return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
   }
 
@@ -323,9 +323,7 @@
     return data;
   }
 
-  async function assignMagemId(fileHandle, id) {
-    const sourceFile = await fileHandle.getFile();
-    const sourceBuffer = await sourceFile.arrayBuffer();
+  async function assignMagemId(fileHandle, id, sourceFile, sourceBuffer) {
     const plan = window.MAGemMP4Metadata.prepareWrite(new Uint8Array(sourceBuffer), id);
 
     if (!plan.unchanged) {
@@ -400,7 +398,7 @@
       }
 
       if (!jsonHandle) {
-        const sha256 = await sha256File(videoFile);
+        const sha256 = await sha256Buffer(videoBuffer);
         const data = makeJsonData(id, sha256, [], videoFile);
         const created = await directory.getFileHandle(name, { create: true });
         await writeJsonHandle(created, data);
@@ -420,7 +418,7 @@
         throw Error("Il JSON esiste, ma formato o MAGem_ID non corrispondono. Non è stato sovrascritto.");
       }
 
-      const sha256 = await sha256File(videoFile);
+      const sha256 = await sha256Buffer(videoBuffer);
       if (data.sha256 !== sha256) {
         data.sha256 = sha256;
         data.video.fileSize = videoFile.size;
@@ -486,7 +484,8 @@
 
     try {
       let videoFile = await fileHandle.getFile();
-      let id = window.MAGemMP4Metadata.read(new Uint8Array(await videoFile.arrayBuffer()));
+      let videoBuffer = await videoFile.arrayBuffer();
+      let id = window.MAGemMP4Metadata.read(new Uint8Array(videoBuffer));
       const jsonName = markerJsonName();
       let jsonHandle = await getJsonHandle(directory, jsonName);
 
@@ -495,7 +494,8 @@
           throw Error("Esiste già un JSON con questo nome ma il MP4 non ha MAGem_ID. Per sicurezza non verrà sovrascritto.");
         }
         id = makeMagemId();
-        videoFile = await assignMagemId(fileHandle, id);
+        videoFile = await assignMagemId(fileHandle, id, videoFile, videoBuffer);
+        videoBuffer = fileBuf;
       } else if (jsonHandle) {
         const existingData = JSON.parse(await (await jsonHandle.getFile()).text());
         if (existingData.MAGem_ID !== id || existingData.schemaVersion !== 3) {
@@ -506,7 +506,7 @@
         }
       }
 
-      const sha256 = await sha256File(videoFile);
+      const sha256 = await sha256Buffer(videoBuffer);
       const data = makeJsonData(id, sha256, state.items, videoFile);
       if (!jsonHandle) jsonHandle = await directory.getFileHandle(jsonName, { create: true });
       await writeJsonHandle(jsonHandle, data);
