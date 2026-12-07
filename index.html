@@ -177,6 +177,26 @@ input[type=number]{width:92px;background:#111418;color:#fff;border:1px solid #5d
   opacity:0;
   pointer-events:auto;
 }
+.headerFile button{
+  min-height:28px;
+  padding:3px 7px;
+  font-size:11px;
+  white-space:nowrap;
+}
+#folderStatus{
+  position:absolute;
+  left:0;
+  top:calc(100% + 2px);
+  max-width:calc(100vw - 16px);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  padding:2px 5px;
+  border-radius:5px;
+  background:rgba(8,10,14,.62);
+  font-size:9px;
+  line-height:1.2;
+}
 .fileBtn{
   display:inline-flex;
   align-items:center;
@@ -210,7 +230,7 @@ input[type=number]{width:92px;background:#111418;color:#fff;border:1px solid #5d
   header.header h1{font-size:13px;line-height:1;margin:0;white-space:nowrap;text-shadow:0 1px 3px #000}
   #buildVersion{font-size:8px;padding:2px 4px;margin:0}
   .headerFile{margin:0 !important}
-  .fileBtn,#fullscreenBtn{
+  .fileBtn,#directoryBtn,#videoBtn,#fullscreenBtn{
     min-height:27px;padding:3px 8px;font-size:11px;color:#fff;
     background:rgba(10,13,18,.28);border:1px solid rgba(255,255,255,.35);
     border-radius:7px;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
@@ -277,7 +297,7 @@ input[type=number]{width:92px;background:#111418;color:#fff;border:1px solid #5d
   .brandIdentity{display:flex;flex:0 0 auto;flex-direction:column;align-items:flex-start;gap:3px}
   #buildVersion{display:block;padding:0;margin:0;border:0;border-radius:0;background:transparent;color:#ffe0a0;font:700 9px/1.1 ui-monospace,monospace;letter-spacing:.02em;white-space:nowrap}
   .headerFile{margin:0 !important}
-  .fileBtn,#fullscreenBtn{
+  .fileBtn,#directoryBtn,#videoBtn,#fullscreenBtn{
     min-height:27px;padding:3px 7px;font-size:11px;color:#fff;
     background:rgba(10,13,18,.28);border:1px solid rgba(255,255,255,.35);
     border-radius:7px;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
