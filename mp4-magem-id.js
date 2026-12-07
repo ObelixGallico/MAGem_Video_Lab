@@ -272,6 +272,11 @@
     return { moovOffset: moov.start, oldMoovSize: moov.size, newMoov,
       outputSize: bytes.length + delta, delta, unchanged: false };
   }
+  /*
+   * MODIFICA: 08/12/2026 - 00:17
+   * DESCRIZIONE: legge recordingDate da mvhd e aggiorna gli offset stco/co64 quando moov precede mdat.
+   * MOTIVO: mantenere leggibili i MP4 con entrambe le disposizioni comuni dei box senza ricodificare i flussi.
+   */
   function readRecordingDate(bytes) {
     const { moovChildren } = locate(bytes);
     const mvhd = moovChildren.find(item => item.type === "mvhd");
