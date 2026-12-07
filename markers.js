@@ -423,7 +423,7 @@
         if (result.magemId !== requestedId && result.changed) {
           throw new Error("L'identificativo generato non coincide con quello verificato nel MP4.");
         }
-        magemId = result.magemId;
+        const verifiedMAGemId = result.magemId;
         if (result.changed) {
           const originalHandle = await directoryHandle.getFileHandle(directoryVideoFileName);
           const originalFile = await originalHandle.getFile();
@@ -445,6 +445,7 @@
           const updatedHash = await calculateVideoSHA256(await updatedFile.arrayBuffer());
           const returnedHash = await calculateVideoSHA256(await result.file.arrayBuffer());
           if (updatedHash !== returnedHash) throw new Error("Verifica fallita dopo la scrittura del MP4. La copia di sicurezza è disponibile: " + backupName);
+          magemId = verifiedMAGemId;
           fileObj = updatedFile;
           window.__magemSelectedFile = updatedFile;
           window.__magemFolderFirstContext = { handle: directoryHandle, fileName: directoryVideoFileName };
@@ -454,6 +455,7 @@
           hash = updatedHash;
           $m("markerStatus").textContent = "MAGem_ID scritto e verificato. Copia di sicurezza creata: " + backupName;
         } else {
+          magemId = verifiedMAGemId;
           window.__magemId = magemId;
         }
       }
