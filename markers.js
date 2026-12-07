@@ -1,4 +1,11 @@
 /*
+ * MODIFICA: 07/12/2026 - 20:22 (Europe/Rome)
+ * DESCRIZIONE: legge MAGem_ID dai metadati MP4 all'apertura e lo genera/scrive nel momento
+ *              della prima creazione del JSON marker, aggiornando hash e metadati del JSON.
+ * MOTIVO: rispettare la regola architetturale secondo cui MAGem_ID nasce con il JSON iniziale
+ *         e resta invariato; il JSON viene verificato rispetto al contenuto MP4 e al suo ID.
+ */
+/*
  * MODIFICA: 07/12/2026 - 20:13 (Europe/Rome)
  * DESCRIZIONE: collega il modulo Marcatori al file MP4 selezionato direttamente nella cartella autorizzata.
  * MOTIVO: evitare la scansione di altri video e rimuovere la persistenza delle cartelle tramite IndexedDB,
@@ -87,6 +94,11 @@
     if (videoFile.size !== fileObj.size) throw new Error("Il file MP4 nella cartella non coincide con quello caricato.");
     const actualHash = await calculateVideoSHA256(await videoFile.arrayBuffer());
     if (actualHash !== expectedHash) throw new Error("Il contenuto del file MP4 nella cartella è cambiato.");
+    const { readMAGemId } = await import("./mp4-metadata.js");
+    magemId = await readMAGemId(videoFile, message => {
+      $m("markerStatus").textContent = message;
+    });
+    window.__magemId = magemId;
     const jsonName = directoryVideoFileName.replace(/\\.[^.]+$/, "") + ".marks.json";
     try {
       const jsonHandle = await handle.getFileHandle(jsonName);
@@ -358,7 +370,7 @@
   }
 
   async function saveJSON() {
-    const video = identity();
+    let video = identity();
     if (!video) {
       $m("markerStatus").textContent = "Carica prima un video.";
       return;
@@ -368,9 +380,54 @@
       const permission = await directoryHandle.queryPermission({ mode: "readwrite" });
       if (permission !== "granted") throw new Error("Autorizzazione scaduta. Premi «Apri cartella» per autorizzarla nuovamente.");
       if (!videoHashPromise) throw new Error("Impronta SHA-256 non ancora disponibile.");
-      const hash = await videoHashPromise;
+      let hash = await videoHashPromise;
       if (!hash || !fileBuf) throw new Error("Impossibile verificare l'identità del video.");
-      if (!magemId) throw new Error("Prima scrivi e verifica MAGem_ID nel file MP4.");
+      const preMetadataHash = hash;
+      if (!magemId) {
+        const { writeMAGemId, makeMAGemId } = await import("./mp4-metadata.js");
+        const requestedId = makeMAGemId();
+        const result = await writeMAGemId(fileObj, requestedId, message => {
+          $m("markerStatus").textContent = message;
+        });
+        if (result.magemId !== requestedId && result.changed) {
+          throw new Error("L'identificativo generato non coincide con quello verificato nel MP4.");
+        }
+        magemId = result.magemId;
+        if (result.changed) {
+          const originalHandle = await directoryHandle.getFileHandle(directoryVideoFileName);
+          const originalFile = await originalHandle.getFile();
+          const backupStamp = new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 14);
+          const backupName = directoryVideoFileName.replace(/(\\.[^.]+)$/, ".magem-backup-" + backupStamp + "$1");
+          const backupHandle = await directoryHandle.getFileHandle(backupName, { create: true });
+          const backupWritable = await backupHandle.createWritable();
+          await backupWritable.write(await originalFile.arrayBuffer());
+          await backupWritable.close();
+          const writable = await originalHandle.createWritable();
+          try {
+            await writable.write(await result.file.arrayBuffer());
+            await writable.close();
+          } catch (writeError) {
+            try { await writable.abort(); } catch (_) {}
+            throw writeError;
+          }
+          const updatedFile = await originalHandle.getFile();
+          const updatedHash = await calculateVideoSHA256(await updatedFile.arrayBuffer());
+          const returnedHash = await calculateVideoSHA256(await result.file.arrayBuffer());
+          if (updatedHash !== returnedHash) throw new Error("Verifica fallita dopo la scrittura del MP4. La copia di sicurezza è disponibile: " + backupName);
+          fileObj = updatedFile;
+          fileBuf = await updatedFile.arrayBuffer();
+          fileBuf.fileStart = 0;
+          window.__magemSelectedFile = updatedFile;
+          window.__magemFolderFirstContext = { handle: directoryHandle, fileName: directoryVideoFileName };
+          window.__magemId = magemId;
+          videoHashPromise = Promise.resolve(updatedHash);
+          videoSha256 = updatedHash;
+          hash = updatedHash;
+          $m("markerStatus").textContent = "MAGem_ID scritto e verificato. Copia di sicurezza creata: " + backupName;
+        } else {
+          window.__magemId = magemId;
+        }
+      }
       // Verifica soltanto il file già identificato nella cartella: evita una
       // nuova scansione di tutti i video a ogni salvataggio.
       const currentVideoHandle = await directoryHandle.getFileHandle(directoryVideoFileName);
@@ -385,6 +442,7 @@
       video.fileName = directoryVideoFileName;
       video.sha256 = hash;
       if (magemId) video.MAGem_ID = magemId;
+      video.MAGem_ID = magemId;
       const data = {
         format: "MAGem-VideoLab-Markers",
         schemaVersion: 3,
@@ -405,9 +463,11 @@
         let previousData;
         try { previousData = JSON.parse(await previousFile.text()); }
         catch (_) { throw new Error("Esiste già un JSON non leggibile: non sarà sovrascritto."); }
+        const previousHashMatches = previousData?.video?.sha256 === hash ||
+          (previousData?.video?.sha256 === preMetadataHash && !previousData?.video?.MAGem_ID);
         if (previousData?.format !== "MAGem-VideoLab-Markers" ||
             previousData?.schemaVersion !== 3 ||
-            previousData?.video?.sha256 !== hash) {
+            !previousHashMatches) {
           throw new Error("Esiste già un JSON che non corrisponde con certezza a questo video. Non sarà sovrascritto.");
         }
         if (!window.confirm("Il file " + jsonName + " esiste già ed è associato a questo video. Vuoi aggiornarlo?")) {
@@ -443,6 +503,7 @@
       expected.sha256 = knownHash || await videoHashPromise;
 
       if (
+        (data.video?.MAGem_ID && data.video.MAGem_ID !== magemId) ||
         data.format !== "MAGem-VideoLab-Markers" ||
         data.schemaVersion !== 3 ||
         !data.video ||
