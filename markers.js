@@ -296,6 +296,11 @@
     return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
   }
 
+  /*
+   * MODIFICA: 08/12/2026 - 00:17
+   * DESCRIZIONE: confronta dimensione e ultima modifica del MP4 selezionato con il file fisico corrente.
+   * MOTIVO: evitare di associare marker a un contenuto cambiato esternamente mentre il Player conserva i vecchi sample.
+   */
   function assertVideoSnapshot(selectedFile, currentFile) {
     if (selectedFile && (selectedFile.size !== currentFile.size ||
         (selectedFile.lastModified || 0) !== (currentFile.lastModified || 0))) {
