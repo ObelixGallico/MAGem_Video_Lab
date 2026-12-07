@@ -296,6 +296,13 @@
     return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
   }
 
+  function assertVideoSnapshot(selectedFile, currentFile) {
+    if (selectedFile && (selectedFile.size !== currentFile.size ||
+        (selectedFile.lastModified || 0) !== (currentFile.lastModified || 0))) {
+      throw Error("Il MP4 è cambiato dopo l'apertura. Ricarica il video prima di proseguire.");
+    }
+  }
+
   async function getJsonHandle(directory, name) {
     try {
       return await directory.getFileHandle(name);
@@ -400,8 +407,8 @@
 
     try {
       const videoFile = await videoHandle.getFile();
+      assertVideoSnapshot(fileObj, videoFile);
       const videoBuffer = await videoFile.arrayBuffer();
-      fileObj = videoFile;
       const id = window.MAGemMP4Metadata.read(new Uint8Array(videoBuffer));
       window.MAGemVideoMAGemId = id;
       const name = markerJsonName();
@@ -503,6 +510,7 @@
 
     try {
       let videoFile = await fileHandle.getFile();
+      assertVideoSnapshot(fileObj, videoFile);
       let videoBuffer = await videoFile.arrayBuffer();
       let id = window.MAGemMP4Metadata.read(new Uint8Array(videoBuffer));
       const jsonName = markerJsonName();
