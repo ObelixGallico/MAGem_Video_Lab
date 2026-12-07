@@ -285,6 +285,11 @@
       p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
   }
 
+  /*
+   * MODIFICA: 08/12/2026 - 00:17
+   * DESCRIZIONE: riutilizza il buffer MP4 già analizzato per verifica e calcolo SHA-256.
+   * MOTIVO: ridurre letture duplicate e pressione sulla memoria dei dispositivi mobili.
+   */
   async function sha256Buffer(buffer) {
     if (!window.crypto?.subtle) throw Error("SHA-256 non disponibile in questo contesto.");
     const digest = await crypto.subtle.digest("SHA-256", buffer);
