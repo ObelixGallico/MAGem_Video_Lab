@@ -370,6 +370,7 @@ input[type=number]{width:92px;background:#111418;color:#fff;border:1px solid #5d
   <button id="chooseFolderBtn" type="button" class="fileBtn">Apri cartella</button>
   <select id="folderVideoSelect" aria-label="Video nella cartella" hidden style="max-width:145px;background:#191c21;color:#fff;border:1px solid #646b74;border-radius:7px;padding:6px"></select>
   <button id="openFolderVideoBtn" type="button" hidden>Apri video</button>
+  <button id="writeMAGemIdBtn" type="button" hidden>Scrivi MAGem_ID</button>
   <div class="headerFile">
     <input id="file" type="file" accept="video/mp4,video/*">
     <label for="file" class="fileBtn">Scegli video</label>
@@ -511,9 +512,61 @@ $("openFolderVideoBtn").addEventListener("click", () => {
   }
   window.__magemSelectedFile = file;
   window.__magemFolderFirstContext = { handle: selectedFolderHandle, fileName };
+  $("writeMAGemIdBtn").hidden = false;
   $("folderPickerStatus").textContent = "Apertura di " + fileName + "…";
   $("folderPickerStatus").hidden = false;
   $("an").click();
+});
+
+ /*
+  * MODIFICA: 07/12/2026 - 19:16 (Europe/Rome)
+  * DESCRIZIONE: integra la scrittura verificata di MAGem_ID nel flusso cartella-prima-del-video.
+  * MOTIVO: applicare al file MP4 fisico la procedura FFmpeg già collaudata, mantenendo una copia
+  *         di sicurezza prima della sostituzione e ricaricando il filmato aggiornato nel Player.
+  */
+$("writeMAGemIdBtn").addEventListener("click", async () => {
+  const button = $("writeMAGemIdBtn");
+  const status = $("folderPickerStatus");
+  const selectedName = $("folderVideoSelect").value;
+  if (!selectedFolderHandle || !selectedName || !window.__magemSelectedFile) {
+    status.textContent = "Apri prima un video dalla cartella selezionata.";
+    status.hidden = false;
+    return;
+  }
+  button.disabled = true;
+  try {
+    status.hidden = false;
+    const { writeMAGemId } = await import("./mp4-metadata.js");
+    const result = await writeMAGemId(window.__magemSelectedFile, null, message => {
+      status.textContent = message;
+    });
+    if (result.changed) {
+      const originalHandle = await selectedFolderHandle.getFileHandle(selectedName);
+      const originalFile = await originalHandle.getFile();
+      const backupStamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 15);
+      const backupName = selectedName.replace(/(\.[^.]+)$/, ".magem-backup-" + backupStamp + "$1");
+      const backupHandle = await selectedFolderHandle.getFileHandle(backupName, { create: true });
+      const backupWritable = await backupHandle.createWritable();
+      await backupWritable.write(await originalFile.arrayBuffer());
+      await backupWritable.close();
+
+      const writable = await originalHandle.createWritable();
+      await writable.write(await result.file.arrayBuffer());
+      await writable.close();
+      const updatedFile = await originalHandle.getFile();
+      window.__magemSelectedFile = updatedFile;
+      window.__magemFolderFirstContext = { handle: selectedFolderHandle, fileName: selectedName };
+      folderVideoFiles.set(selectedName, updatedFile);
+      status.textContent = "MAGem_ID " + result.magemId + " scritto e verificato. Copia di sicurezza: " + backupName + ". Ricaricamento del video…";
+      $("an").click();
+    } else {
+      status.textContent = "Il video possiede già MAGem_ID " + result.magemId + ". Nessuna modifica necessaria.";
+    }
+  } catch (error) {
+    status.textContent = "Scrittura MAGem_ID non riuscita: " + (error?.message || error);
+  } finally {
+    button.disabled = false;
+  }
 });
 
 const fullscreenButton=$("fullscreenBtn");
