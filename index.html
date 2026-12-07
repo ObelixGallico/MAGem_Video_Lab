@@ -363,8 +363,10 @@ input[type=number]{width:92px;background:#111418;color:#fff;border:1px solid #5d
     <span id="buildVersion" aria-label="Versione stabile">v2.3 · BASE STABILE</span>
   </div>
   <div class="headerFile">
-    <input id="file" type="file" accept="video/mp4,video/*">
-    <label for="file" class="fileBtn">Scegli video</label>
+    <button id="directoryBtn" type="button">Scegli cartella</button>
+    <button id="videoBtn" type="button" disabled>Scegli video</button>
+    <input id="file" type="file" accept="video/mp4,video/*" style="display:none">
+    <span id="folderStatus" class="small" aria-live="polite">Nessuna cartella autorizzata</span>
   </div>
   <button id="fullscreenBtn" type="button" title="Schermo intero">⛶</button>
 </header>
@@ -429,6 +431,53 @@ input[type=number]{width:92px;background:#111418;color:#fff;border:1px solid #5d
 "use strict";
 // v2.2.5 BASE STABILE: zoom canvas in portrait; zoom interno in landscape. 
 const $=id=>document.getElementById(id);
+
+
+const directoryButton = $("directoryBtn");
+const videoButton = $("videoBtn");
+let selectedDirectoryHandle = null;
+let selectedVideoHandle = null;
+
+directoryButton.addEventListener("click", async () => {
+  try {
+    if (!window.showDirectoryPicker) throw new Error("Questo browser non consente l'accesso diretto alle cartelle.");
+    const handle = await window.showDirectoryPicker({ mode: "readwrite" });
+    selectedDirectoryHandle = handle;
+    window.MAGemVideoDirectoryHandle = handle;
+    videoButton.disabled = false;
+    $("folderStatus").textContent = "Cartella autorizzata: " + handle.name;
+    $("status").textContent = "Cartella pronta. Ora scegli il video.";
+  } catch (error) {
+    if (error.name !== "AbortError") $("status").textContent = "Cartella non autorizzata: " + error.message;
+  }
+});
+
+videoButton.addEventListener("click", async () => {
+  try {
+    if (!selectedDirectoryHandle) throw new Error("Prima scegli la cartella che contiene il video.");
+    if (!window.showOpenFilePicker) {
+      $("file").click();
+      $("status").textContent = "Selezione diretta non disponibile: il salvataggio nella cartella non sarà attivo.";
+      return;
+    }
+    const [pickedHandle] = await window.showOpenFilePicker({
+      multiple: false,
+      startIn: selectedDirectoryHandle,
+      types: [{ description: "Video MP4", accept: { "video/mp4": [".mp4"] } }]
+    });
+    const authorizedHandle = await selectedDirectoryHandle.getFileHandle(pickedHandle.name);
+    if (!(await authorizedHandle.isSameEntry(pickedHandle))) {
+      throw new Error("Il video selezionato non appartiene alla cartella autorizzata.");
+    }
+    selectedVideoHandle = authorizedHandle;
+    window.MAGemVideoFileHandle = authorizedHandle;
+    const file = await authorizedHandle.getFile();
+    $("status").textContent = "Video selezionato. Analisi…";
+    await analyzeVideoFile(file);
+  } catch (error) {
+    if (error.name !== "AbortError") $("status").textContent = "Selezione video non riuscita: " + error.message;
+  }
+});
 
 const fullscreenButton=$("fullscreenBtn");
 if(fullscreenButton){
@@ -1165,18 +1214,26 @@ document.addEventListener("keydown",e=>{
 
 $("file").addEventListener("change",()=>{
   const file=$("file").files[0];
-  if(!file)return;
-  $("an").click();
+  if(file) analyzeVideoFile(file);
 });
-$("an").onclick=async()=>{
-  const file=$("file").files[0];
+$("an").onclick=()=>analyzeVideoFile($("file").files[0]);
+
+async function analyzeVideoFile(file){
   if(!file){$("status").textContent="Seleziona un video.";return}
+  window.dispatchEvent(new CustomEvent("magVideoFileSelected",{detail:{file}}));
   stopHold();playing=false;playToken++;
   closeDecoder();clearFrameBuffer();
   $("status").textContent="Analisi…";
   try{
     fileObj=file;
     fileBuf=await file.arrayBuffer();fileBuf.fileStart=0;
+    window.MAGemVideoMAGemId = null;
+    window.MAGemVideoMetadataError = null;
+    try {
+      window.MAGemVideoMAGemId = window.MAGemMP4Metadata.read(new Uint8Array(fileBuf));
+    } catch (metadataError) {
+      window.MAGemVideoMetadataError = metadataError.message;
+    }
     mp4=MP4Box.createFile();
     mp4.onReady=async info=>{
       const vt=info.videoTracks?.[0];
@@ -1323,7 +1380,8 @@ updateViewportForZoom();
 window.addEventListener("resize",updateViewportForZoom);
 window.addEventListener("orientationchange",updateViewportForZoom);
 </script>
-<script src="./markers.js?v=19"></script>
+<script src="./mp4-magem-id.js?v=1"></script>
+<script src="./markers.js?v=20"></script>
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
