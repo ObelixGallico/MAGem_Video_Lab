@@ -224,6 +224,23 @@
     return { moovOffset: moov.start, oldMoovSize: moov.size, newMoov,
       outputSize: bytes.length + delta, delta, unchanged: false };
   }
+  function readRecordingDate(bytes) {
+    const { moovChildren } = locate(bytes);
+    const mvhd = moovChildren.find(item => item.type === "mvhd");
+    if (!mvhd) return null;
+    const version = mvhd.bytes[mvhd.headerSize];
+    const offset = mvhd.headerSize + 4;
+    let seconds;
+    if (version === 0) seconds = readU32(mvhd.bytes, offset);
+    else if (version === 1) {
+      const view = new DataView(mvhd.bytes.buffer, mvhd.bytes.byteOffset, mvhd.bytes.byteLength);
+      seconds = Number(view.getBigUint64(offset, false));
+    } else return null;
+    const unixSeconds = seconds - 2082844800;
+    if (!Number.isFinite(unixSeconds) || unixSeconds <= 0) return null;
+    const date = new Date(unixSeconds * 1000);
+    return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  }
   function readFromFile(file) { return file.arrayBuffer().then(buffer => read(new Uint8Array(buffer))); }
-  window.MAGemMP4Metadata = Object.freeze({ read, readFromFile, prepareWrite, tagName: TAG_NAME });
+  window.MAGemMP4Metadata = Object.freeze({ read, readFromFile, readRecordingDate, prepareWrite, tagName: TAG_NAME });
 })();
