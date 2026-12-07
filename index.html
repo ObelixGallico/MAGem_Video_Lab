@@ -511,6 +511,7 @@ $("openFolderVideoBtn").addEventListener("click", () => {
     return;
   }
   window.__magemSelectedFile = file;
+  window.__magemId = null;
   window.__magemFolderFirstContext = { handle: selectedFolderHandle, fileName };
   $("writeMAGemIdBtn").hidden = false;
   $("folderPickerStatus").textContent = "Apertura di " + fileName + "…";
@@ -1308,6 +1309,7 @@ $("file").addEventListener("change",()=>{
   const file=$("file").files[0];
   if(!file)return;
   window.__magemSelectedFile = null;
+  window.__magemId = null;
   window.__magemFolderFirstContext = null;
   $("an").click();
 });
