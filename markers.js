@@ -573,6 +573,7 @@
       selectedMarkerId = null;
       markersDirty = false;
       jsonLoaded = true;
+      markerStructureConflict = false;
       updateMarkerControls();
       render();
 
