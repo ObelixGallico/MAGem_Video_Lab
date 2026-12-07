@@ -16,6 +16,10 @@
   let magemId = null;
   const $m = id => document.getElementById(id);
 
+  window.addEventListener("magemMetadataUpdated", event => {
+    magemId = event.detail?.MAGem_ID || null;
+  });
+
   /*
    * MODIFICA: 04/12/2026 - 11:26
    * DESCRIZIONE: calcola l'impronta SHA-256 dei byte del video già caricati dal Player.
