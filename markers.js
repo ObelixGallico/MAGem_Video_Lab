@@ -268,6 +268,12 @@
   }
 
 
+  /*
+   * MODIFICA: 08/12/2026 - 00:17
+   * DESCRIZIONE: integra associazione MP4/JSON tramite MAGem_ID, scrittura nella cartella autorizzata, verifica SHA-256 e caricamento automatico.
+   * MOTIVO: applicare l'architettura v0.2 senza scansione della cartella né associazioni persistenti tra cartelle.
+   * TUTELA: non sovrascrive JSON discordanti e sospende il caricamento quando cambia la struttura temporale del video.
+   */
   function markerJsonName() {
     return fileObj.name.replace(/\.[^.]+$/, "") + ".marks.json";
   }
