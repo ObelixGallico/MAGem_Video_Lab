@@ -266,37 +266,245 @@
     showSelectedMarker();
   }
 
-  function saveJSON() {
+
+  function markerJsonName() {
+    return fileObj.name.replace(/\.[^.]+$/, "") + ".marks.json";
+  }
+
+  function makeMagemId() {
+    const d = new Date();
+    const p = n => String(n).padStart(2, "0");
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "_" +
+      p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+  }
+
+  async function sha256File(file) {
+    if (!window.crypto?.subtle) throw Error("SHA-256 non disponibile in questo contesto.");
+    const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+    return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function getJsonHandle(directory, name) {
+    try {
+      return await directory.getFileHandle(name);
+    } catch (error) {
+      if (error.name === "NotFoundError") return null;
+      throw error;
+    }
+  }
+
+  async function writeJsonHandle(handle, data) {
+    const writable = await handle.createWritable();
+    try {
+      await writable.write(JSON.stringify(data, null, 2));
+      await writable.close();
+    } catch (error) {
+      try { await writable.abort(); } catch (_) {}
+      throw error;
+    }
+  }
+
+  function makeJsonData(id, sha256, markers, file) {
     const video = identity();
+    video.fileSize = file.size;
+    video.lastModified = file.lastModified || 0;
+    const data = {
+      format: "MAGem-VideoLab-Markers",
+      schemaVersion: 3,
+      MAGem_ID: id,
+      sha256,
+      video,
+      markers
+    };
+    if (window.MAGemVideoRecordingDate) {
+      data.recordingDate = window.MAGemVideoRecordingDate;
+    }
+    return data;
+  }
+
+  async function assignMagemId(fileHandle, id) {
+    const sourceFile = await fileHandle.getFile();
+    const sourceBuffer = await sourceFile.arrayBuffer();
+    const plan = window.MAGemMP4Metadata.prepareWrite(new Uint8Array(sourceBuffer), id);
+
+    if (!plan.unchanged) {
+      const writable = await fileHandle.createWritable();
+      try {
+        await writable.write({
+          type: "write", position: 0,
+          data: sourceFile.slice(0, plan.moovOffset)
+        });
+        await writable.write({
+          type: "write", position: plan.moovOffset,
+          data: new Blob([plan.newMoov])
+        });
+        await writable.write({
+          type: "write", position: plan.moovOffset + plan.newMoov.length,
+          data: sourceFile.slice(plan.moovOffset + plan.oldMoovSize)
+        });
+        await writable.truncate(plan.outputSize);
+        await writable.close();
+      } catch (error) {
+        try { await writable.abort(); } catch (_) {}
+        throw error;
+      }
+    }
+
+    const updatedFile = await fileHandle.getFile();
+    const updatedBuffer = await updatedFile.arrayBuffer();
+    const verifiedId = window.MAGemMP4Metadata.read(new Uint8Array(updatedBuffer));
+    if (verifiedId !== id) throw Error("Verifica MAGem_ID fallita dopo la scrittura.");
+
+    fileObj = updatedFile;
+    fileBuf = updatedBuffer;
+    fileBuf.fileStart = 0;
+    window.MAGemVideoMAGemId = id;
+    return updatedFile;
+  }
+
+  function markersAreValid(markers) {
+    if (!Array.isArray(markers)) return false;
+    const ids = new Set();
+    return markers.every(m => {
+      if (!m || typeof m.id !== "string" || !m.id || ids.has(m.id) ||
+          typeof m.label !== "string" || !Number.isInteger(m.frame) ||
+          m.frame < 0 || m.frame >= total || !Number.isFinite(m.pts) ||
+          !Number.isFinite(m.timeSeconds) ||
+          (m.note !== undefined && typeof m.note !== "string")) return false;
+      ids.add(m.id);
+      return true;
+    });
+  }
+
+  async function loadJSONFromFolder() {
+    const directory = window.MAGemVideoDirectoryHandle;
+    const videoHandle = window.MAGemVideoFileHandle;
+    if (!directory || !videoHandle) return;
+
+    try {
+      const videoFile = await videoHandle.getFile();
+      const videoBuffer = await videoFile.arrayBuffer();
+      const id = window.MAGemMP4Metadata.read(new Uint8Array(videoBuffer));
+      window.MAGemVideoMAGemId = id;
+      const name = markerJsonName();
+      const jsonHandle = await getJsonHandle(directory, name);
+
+      if (!id) {
+        if (jsonHandle) {
+          throw Error("Esiste già un JSON con questo nome, ma il MP4 non contiene MAGem_ID. Il file non è stato modificato.");
+        }
+        $m("markerStatus").textContent =
+          "Video senza MAGem_ID. L'identificatore verrà assegnato al primo salvataggio dei marker.";
+        return;
+      }
+
+      if (!jsonHandle) {
+        const sha256 = await sha256File(videoFile);
+        const data = makeJsonData(id, sha256, [], videoFile);
+        const created = await directory.getFileHandle(name, { create: true });
+        await writeJsonHandle(created, data);
+        state.items = [];
+        jsonLoaded = true;
+        markersDirty = false;
+        updateMarkerControls();
+        render();
+        $m("markerStatus").textContent = "JSON mancante creato nella cartella del video.";
+        return;
+      }
+
+      const jsonFile = await jsonHandle.getFile();
+      const data = JSON.parse(await jsonFile.text());
+      if (data.format !== "MAGem-VideoLab-Markers" || data.schemaVersion !== 3 ||
+          data.MAGem_ID !== id || !data.video || !Array.isArray(data.markers)) {
+        throw Error("Il JSON esiste, ma formato o MAGem_ID non corrispondono. Non è stato sovrascritto.");
+      }
+
+      const sha256 = await sha256File(videoFile);
+      if (data.sha256 !== sha256) {
+        data.sha256 = sha256;
+        data.video.fileSize = videoFile.size;
+        data.video.lastModified = videoFile.lastModified || 0;
+        await writeJsonHandle(jsonHandle, data);
+      }
+
+      const structureMatches =
+        data.video.frameCount === total &&
+        data.video.timescale === timescale &&
+        data.video.firstPts === ptsOf(0) &&
+        data.video.lastPts === ptsOf(total - 1);
+
+      if (!structureMatches) {
+        markersDirty = false;
+        jsonLoaded = false;
+        $m("markerStatus").textContent =
+          "SHA-256 aggiornata e marker conservati nel JSON. La struttura temporale del video è cambiata: caricamento dei marker sospeso, in attesa di una regola specifica.";
+        updateMarkerControls();
+        return;
+      }
+
+      if (!markersAreValid(data.markers)) {
+        throw Error("Il JSON contiene marker non validi per la struttura attuale del video.");
+      }
+
+      state.items = data.markers;
+      selectedMarkerId = null;
+      markersDirty = false;
+      jsonLoaded = true;
+      updateMarkerControls();
+      render();
+      $m("markerStatus").textContent =
+        "Caricati " + state.items.length + " marker dal JSON associato al MAGem_ID.";
+    } catch (error) {
+      jsonLoaded = false;
+      $m("markerStatus").textContent = "Gestione JSON non riuscita: " + error.message;
+      updateMarkerControls();
+    }
+  }
+
+  async function saveJSON() {
+    const video = identity();
+    const directory = window.MAGemVideoDirectoryHandle;
+    const fileHandle = window.MAGemVideoFileHandle;
 
     if (!video) {
       $m("markerStatus").textContent = "Carica prima un video.";
       return;
     }
+    if (!directory || !fileHandle) {
+      $m("markerStatus").textContent =
+        "Per salvare nella stessa cartella, autorizza la cartella e scegli il video da lì.";
+      return;
+    }
 
-    const data = {
-      format: "MAGem-VideoLab-Markers",
-      schemaVersion: 2,
-      video,
-      markers: state.items
-    };
+    try {
+      let videoFile = await fileHandle.getFile();
+      let id = window.MAGemMP4Metadata.read(new Uint8Array(await videoFile.arrayBuffer()));
+      const jsonName = markerJsonName();
+      let jsonHandle = await getJsonHandle(directory, jsonName);
 
-    const blob = new Blob(
-      [JSON.stringify(data, null, 2)],
-      { type: "application/json" }
-    );
+      if (!id) {
+        if (jsonHandle) {
+          throw Error("Esiste già un JSON con questo nome ma il MP4 non ha MAGem_ID. Per sicurezza non verrà sovrascritto.");
+        }
+        id = makeMagemId();
+        videoFile = await assignMagemId(fileHandle, id);
+      } else if (jsonHandle && !jsonLoaded) {
+        throw Error("Il JSON esistente non è stato caricato o verificato. Non verrà sovrascritto.");
+      }
 
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download =
-      fileObj.name.replace(/\.[^.]+$/, "") + ".marks.json";
-    link.click();
+      const sha256 = await sha256File(videoFile);
+      const data = makeJsonData(id, sha256, state.items, videoFile);
+      if (!jsonHandle) jsonHandle = await directory.getFileHandle(jsonName, { create: true });
+      await writeJsonHandle(jsonHandle, data);
 
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    markersDirty = false;
-    updateMarkerControls();
-    $m("markerStatus").textContent = "JSON pronto per il salvataggio.";
+      window.MAGemVideoMAGemId = id;
+      markersDirty = false;
+      jsonLoaded = true;
+      updateMarkerControls();
+      $m("markerStatus").textContent = "JSON salvato nella cartella del video · MAGem_ID " + id + ".";
+    } catch (error) {
+      $m("markerStatus").textContent = "Salvataggio non riuscito: " + error.message;
+    }
   }
 
   async function loadJSON(file) {
@@ -607,7 +815,7 @@
           accept=".json,application/json" style="display:none">
       </div>
 
-      <div id="markerStatus" class="markerHint" hidden>
+      <div id="markerStatus" class="markerHint">
         Metti in pausa sul frame desiderato.
       </div>
 
@@ -692,6 +900,7 @@
       videoReady = true;
       updateMarkerControls();
       showSelectedMarker();
+      void loadJSONFromFolder();
     });
 
     window.addEventListener("magFrameChanged", () => {
