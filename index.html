@@ -1,3 +1,10 @@
+<!--
+ * MODIFICA: 07/12/2026 - 21:42 (Europe/Rome)
+ * DESCRIZIONE: elimina l'enumerazione dei video e apre il selettore del singolo file
+ *              direttamente nella cartella autorizzata; il riferimento del file viene
+ *              verificato con isSameEntry prima di caricarlo nel Player.
+ * MOTIVO: scrivere MP4 e JSON nella cartella scelta senza scandire tutti i video.
+-->
 <!doctype html>
 <!--
  * MODIFICA: 07/12/2026 - 20:24 (Europe/Rome)
@@ -268,7 +275,6 @@ input[type=number]{width:92px;background:#111418;color:#fff;border:1px solid #5d
    ========================================================== */
 @media (orientation:portrait) and (max-width:600px){
   .headerFile{display:none !important}
-  #folderVideoSelect{max-width:105px !important;padding:4px !important;font-size:10px}
   #openFolderVideoBtn{min-height:27px;padding:3px 6px;font-size:10px}
   #chooseFolderBtn{min-height:27px;padding:3px 6px;font-size:10px}
   #folderPickerStatus{top:43px !important;font-size:10px}
@@ -376,8 +382,7 @@ input[type=number]{width:92px;background:#111418;color:#fff;border:1px solid #5d
     <span id="buildVersion" aria-label="Versione sperimentale">v2.3 · TEST MAGem_ID</span>
   </div>
   <button id="chooseFolderBtn" type="button" class="fileBtn">Apri cartella</button>
-  <select id="folderVideoSelect" aria-label="Video nella cartella" hidden style="max-width:145px;background:#191c21;color:#fff;border:1px solid #646b74;border-radius:7px;padding:6px"></select>
-  <button id="openFolderVideoBtn" type="button" hidden>Apri video</button>
+  <button id="openFolderVideoBtn" type="button" hidden>Scegli video nella cartella</button>
   <div class="headerFile">
     <input id="file" type="file" accept="video/mp4,video/*">
     <label for="file" class="fileBtn">Scegli video</label>
@@ -448,13 +453,12 @@ input[type=number]{width:92px;background:#111418;color:#fff;border:1px solid #5d
 const $=id=>document.getElementById(id);
 
 /*
- * SPERIMENTAZIONE folder-first:
- * la cartella viene scelta prima del video; il File viene ricavato dal relativo
- * FileSystemFileHandle, così file.name corrisponde al nome esposto nella cartella.
- * Il riferimento cartella/nome viene passato al modulo marker per caricare il JSON
- * senza scandire e calcolare l'hash di tutti i video presenti.
+ * MODIFICA: 07/12/2026 - 21:42 (Europe/Rome)
+ * DESCRIZIONE: la cartella viene autorizzata prima; il singolo video viene scelto
+ *              con showOpenFilePicker avviato direttamente in quella cartella.
+ * MOTIVO: ottenere il FileSystemFileHandle del solo video scelto senza enumerare
+ *         o scandire gli altri elementi della cartella.
  */
-let folderVideoFiles = new Map();
 let selectedFolderHandle = null;
 
 $("chooseFolderBtn").addEventListener("click", async () => {
@@ -479,27 +483,11 @@ $("chooseFolderBtn").addEventListener("click", async () => {
     const handle = await pickerPromise;
     const permission = await handle.requestPermission({ mode: "readwrite" });
     if (permission !== "granted") throw new Error("Autorizzazione di lettura/scrittura non concessa.");
-    const found = [];
-    // Si enumerano soltanto i nomi: nessun file video viene aperto o letto in questa fase.
-    for await (const [name, entry] of handle.entries()) {
-      if (entry.kind === "file" && /\.(mp4|m4v|mov)$/i.test(name)) found.push({ name });
-    }
-    if (!found.length) throw new Error("Nessun video MP4/M4V/MOV trovato nella cartella selezionata.");
     selectedFolderHandle = handle;
-    folderVideoFiles = new Map(found.map(item => [item.name, item.name]));
-    const select = $("folderVideoSelect");
-    select.replaceChildren();
-    found.sort((a,b) => a.name.localeCompare(b.name, undefined, { numeric:true }));
-    for (const item of found) {
-      const option = document.createElement("option");
-      option.value = item.name;
-      option.textContent = item.name;
-      select.append(option);
-    }
-    select.hidden = false;
-    $("openFolderVideoBtn").hidden = false;
     $("chooseFolderBtn").hidden = true;
-    showFolderStatus(found.length + " nomi video individuati. Nessun contenuto è stato letto.");
+    $("openFolderVideoBtn").hidden = false;
+    showFolderStatus("Cartella autorizzata. Scegli il singolo video da aprire.");
+
   } catch (error) {
     if (error.name === "AbortError") return;
     showFolderStatus("Selezione cartella non riuscita: " + error.message);
@@ -507,28 +495,59 @@ $("chooseFolderBtn").addEventListener("click", async () => {
 });
 
 $("openFolderVideoBtn").addEventListener("click", async () => {
-  const fileName = $("folderVideoSelect").value;
-  const selectedName = folderVideoFiles.get(fileName);
-  if (!selectedName || !selectedFolderHandle) {
-    $("folderPickerStatus").textContent = "Seleziona prima un video valido.";
-    $("folderPickerStatus").hidden = false;
+  const status = $("folderPickerStatus");
+  if (!selectedFolderHandle) {
+    status.textContent = "Apri prima la cartella autorizzata.";
+    status.hidden = false;
     return;
   }
-  let file;
+  if (!window.showOpenFilePicker) {
+    status.textContent = "Questo browser non supporta la scelta diretta del singolo file nella cartella.";
+    status.hidden = false;
+    return;
+  }
+  let pickerPromise;
   try {
-    const fileHandle = await selectedFolderHandle.getFileHandle(selectedName);
-    file = await fileHandle.getFile();
+    // Il picker viene aperto direttamente nel gesto dell'utente, prima di ogni await.
+    pickerPromise = window.showOpenFilePicker({
+      multiple: false,
+      startIn: selectedFolderHandle,
+      types: [{
+        description: "Video",
+        accept: {
+          "video/mp4": [".mp4"],
+          "video/quicktime": [".mov"],
+          "video/x-m4v": [".m4v"]
+        }
+      }]
+    });
   } catch (error) {
-    $("folderPickerStatus").textContent = "Lettura del video selezionato non riuscita: " + error.message;
-    $("folderPickerStatus").hidden = false;
+    status.textContent = "Apertura selettore video non riuscita: " + error.message;
+    status.hidden = false;
     return;
   }
-  window.__magemSelectedFile = file;
-  window.__magemId = null;
-  window.__magemFolderFirstContext = { handle: selectedFolderHandle, fileName };
-  $("folderPickerStatus").textContent = "Apertura di " + fileName + "…";
-  $("folderPickerStatus").hidden = false;
-  $("an").click();
+  try {
+    const [selectedFileHandle] = await pickerPromise;
+    const authorizedEntry = await selectedFolderHandle.getFileHandle(selectedFileHandle.name);
+    if (typeof authorizedEntry.isSameEntry !== "function" ||
+        !await authorizedEntry.isSameEntry(selectedFileHandle)) {
+      throw new Error("Il file selezionato non appartiene alla cartella autorizzata.");
+    }
+    const file = await authorizedEntry.getFile();
+    window.__magemSelectedFile = file;
+    window.__magemId = null;
+    window.__magemFolderFirstContext = {
+      handle: selectedFolderHandle,
+      fileName: selectedFileHandle.name
+    };
+    status.textContent = "Apertura di " + selectedFileHandle.name + "…";
+    status.hidden = false;
+    $("an").click();
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    status.textContent = "Selezione video non riuscita: " + error.message;
+    status.hidden = false;
+  }
 });
 
  const fullscreenButton=$("fullscreenBtn");
