@@ -453,6 +453,11 @@ input[type=number]{width:92px;background:#111418;color:#fff;border:1px solid #5d
 const $=id=>document.getElementById(id);
 
 
+/*
+ * MODIFICA: 08/12/2026 - 00:17
+ * DESCRIZIONE: sostituisce la selezione video isolata con autorizzazione esplicita della cartella e selezione del MP4 al suo interno.
+ * MOTIVO: consentire a VideoLab di leggere e scrivere MP4 e JSON nella stessa cartella, senza enumerarne i contenuti.
+ */
 const directoryButton = $("directoryBtn");
 const videoButton = $("videoBtn");
 let selectedDirectoryHandle = null;
