@@ -334,6 +334,11 @@
     return data;
   }
 
+  /*
+   * Il buffer del Player resta quello originario: i suoi offset di sample sono
+   * riferiti alla disposizione MP4 letta all'apertura. Il file aggiornato viene
+   * restituito separatamente per verifica e SHA-256, senza alterare la riproduzione corrente.
+   */
   async function assignMagemId(fileHandle, id, sourceFile, sourceBuffer) {
     const plan = window.MAGemMP4Metadata.prepareWrite(new Uint8Array(sourceBuffer), id);
 
@@ -366,10 +371,8 @@
     if (verifiedId !== id) throw Error("Verifica MAGem_ID fallita dopo la scrittura.");
 
     fileObj = updatedFile;
-    fileBuf = updatedBuffer;
-    fileBuf.fileStart = 0;
     window.MAGemVideoMAGemId = id;
-    return updatedFile;
+    return { file: updatedFile, buffer: updatedBuffer };
   }
 
   function markersAreValid(markers) {
@@ -393,8 +396,8 @@
 
     try {
       const videoFile = await videoHandle.getFile();
-      const videoBuffer = fileBuf && fileBuf.byteLength === videoFile.size
-        ? fileBuf : await videoFile.arrayBuffer();
+      const videoBuffer = await videoFile.arrayBuffer();
+      fileObj = videoFile;
       const id = window.MAGemMP4Metadata.read(new Uint8Array(videoBuffer));
       window.MAGemVideoMAGemId = id;
       const name = markerJsonName();
@@ -496,8 +499,7 @@
 
     try {
       let videoFile = await fileHandle.getFile();
-      let videoBuffer = fileBuf && fileBuf.byteLength === videoFile.size
-        ? fileBuf : await videoFile.arrayBuffer();
+      let videoBuffer = await videoFile.arrayBuffer();
       let id = window.MAGemMP4Metadata.read(new Uint8Array(videoBuffer));
       const jsonName = markerJsonName();
       let jsonHandle = await getJsonHandle(directory, jsonName);
@@ -507,8 +509,9 @@
           throw Error("Esiste già un JSON con questo nome ma il MP4 non ha MAGem_ID. Per sicurezza non verrà sovrascritto.");
         }
         id = makeMagemId();
-        videoFile = await assignMagemId(fileHandle, id, videoFile, videoBuffer);
-        videoBuffer = fileBuf;
+        const updated = await assignMagemId(fileHandle, id, videoFile, videoBuffer);
+        videoFile = updated.file;
+        videoBuffer = updated.buffer;
       } else if (jsonHandle) {
         const existingData = JSON.parse(await (await jsonHandle.getFile()).text());
         if (existingData.MAGem_ID !== id || existingData.schemaVersion !== 3) {
