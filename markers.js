@@ -364,12 +364,13 @@
       return;
     }
     try {
-      if (!directoryHandle) throw new Error("La cartella del video non è ancora associata o autorizzata. Premi «Collega cartella video».");
+      if (!directoryHandle) throw new Error("La cartella autorizzata non è disponibile. Premi «Apri cartella» e seleziona il video.");
       const permission = await directoryHandle.queryPermission({ mode: "readwrite" });
-      if (permission !== "granted") throw new Error("Autorizzazione scaduta. Premi «Collega cartella video» per riattivarla.");
+      if (permission !== "granted") throw new Error("Autorizzazione scaduta. Premi «Apri cartella» per autorizzarla nuovamente.");
       if (!videoHashPromise) throw new Error("Impronta SHA-256 non ancora disponibile.");
       const hash = await videoHashPromise;
       if (!hash || !fileBuf) throw new Error("Impossibile verificare l'identità del video.");
+      if (!magemId) throw new Error("Prima scrivi e verifica MAGem_ID nel file MP4.");
       // Verifica soltanto il file già identificato nella cartella: evita una
       // nuova scansione di tutti i video a ogni salvataggio.
       const currentVideoHandle = await directoryHandle.getFileHandle(directoryVideoFileName);
