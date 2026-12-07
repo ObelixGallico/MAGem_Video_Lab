@@ -1,4 +1,10 @@
 /*
+ * MODIFICA: 07/12/2026 - 21:40 (Europe/Rome)
+ * DESCRIZIONE: impedisce la migrazione automatica di JSON preesistenti privi di MAGem_ID.
+ * MOTIVO: la data/ora originaria di creazione del JSON non è ricostruibile con certezza;
+ *         generare ora un identificativo attribuirebbe una data non documentata al filmato.
+ */
+/*
  * MODIFICA: 07/12/2026 - 20:27 (Europe/Rome)
  * DESCRIZIONE: verifica e richiede conferma per un JSON già esistente prima di modificare il MP4.
  * MOTIVO: evitare che un annullamento della sovrascrittura lasci MAGem_ID scritto nel MP4
@@ -403,6 +409,9 @@
         let previousData;
         try { previousData = JSON.parse(await previousFile.text()); }
         catch (_) { throw new Error("Esiste già un JSON non leggibile: non sarà sovrascritto."); }
+        if (!magemId && !previousData?.video?.MAGem_ID) {
+          throw new Error("Il JSON esistente non contiene MAGem_ID. La data originaria di creazione non è ricostruibile con certezza: il file resta invariato.");
+        }
         if (previousData?.format !== "MAGem-VideoLab-Markers" ||
             previousData?.schemaVersion !== 3 ||
             previousData?.video?.sha256 !== preMetadataHash ||
