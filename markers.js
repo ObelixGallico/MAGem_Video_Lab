@@ -388,7 +388,8 @@
 
     try {
       const videoFile = await videoHandle.getFile();
-      const videoBuffer = await videoFile.arrayBuffer();
+      const videoBuffer = fileBuf && fileBuf.byteLength === videoFile.size
+        ? fileBuf : await videoFile.arrayBuffer();
       const id = window.MAGemMP4Metadata.read(new Uint8Array(videoBuffer));
       window.MAGemVideoMAGemId = id;
       const name = markerJsonName();
@@ -490,7 +491,8 @@
 
     try {
       let videoFile = await fileHandle.getFile();
-      let videoBuffer = await videoFile.arrayBuffer();
+      let videoBuffer = fileBuf && fileBuf.byteLength === videoFile.size
+        ? fileBuf : await videoFile.arrayBuffer();
       let id = window.MAGemMP4Metadata.read(new Uint8Array(videoBuffer));
       const jsonName = markerJsonName();
       let jsonHandle = await getJsonHandle(directory, jsonName);
