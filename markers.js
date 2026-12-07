@@ -454,16 +454,6 @@
        * DESCRIZIONE: registra nel JSON markerReviewRequired e sospende il caricamento dei marker quando SHA-256 cambia.
        * MOTIVO: non assumere che marker precedenti restino validi dopo una modifica del contenuto MP4.
        */
-      if (data.markerReviewRequired === true) {
-        markersDirty = false;
-        jsonLoaded = false;
-        markerStructureConflict = true;
-        $m("markerStatus").textContent =
-          "I marker sono conservati nel JSON ma restano sospesi in attesa di verifica della loro validità sul video modificato.";
-        updateMarkerControls();
-        return;
-      }
-
       const sha256 = await sha256Buffer(videoBuffer);
       if (data.sha256 !== sha256) {
         data.markerReviewRequired = true;
@@ -471,11 +461,14 @@
         data.video.fileSize = videoFile.size;
         data.video.lastModified = videoFile.lastModified || 0;
         await writeJsonHandle(jsonHandle, data);
+      }
+
+      if (data.markerReviewRequired === true) {
         markersDirty = false;
         jsonLoaded = false;
         markerStructureConflict = true;
         $m("markerStatus").textContent =
-          "SHA-256 diversa: aggiornata nel JSON e marker conservati, ma non caricati. La validità dei marker sul contenuto modificato resta da verificare.";
+          "I marker sono conservati nel JSON ma restano sospesi in attesa di verifica della loro validità sul video modificato.";
         updateMarkerControls();
         return;
       }
