@@ -99,7 +99,7 @@
       $m("markerStatus").textContent = message;
     });
     window.__magemId = magemId;
-    const jsonName = directoryVideoFileName.replace(/\\.[^.]+$/, "") + ".marks.json";
+    const jsonName = directoryVideoFileName.replace(/\.[^.]+$/, "") + ".marks.json";
     try {
       const jsonHandle = await handle.getFileHandle(jsonName);
       const jsonFile = await jsonHandle.getFile();
@@ -397,7 +397,7 @@
           const originalHandle = await directoryHandle.getFileHandle(directoryVideoFileName);
           const originalFile = await originalHandle.getFile();
           const backupStamp = new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 14);
-          const backupName = directoryVideoFileName.replace(/(\\.[^.]+)$/, ".magem-backup-" + backupStamp + "$1");
+          const backupName = directoryVideoFileName.replace(/(\.[^.]+)$/, ".magem-backup-" + backupStamp + "$1");
           const backupHandle = await directoryHandle.getFileHandle(backupName, { create: true });
           const backupWritable = await backupHandle.createWritable();
           await backupWritable.write(await originalFile.arrayBuffer());
