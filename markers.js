@@ -439,6 +439,8 @@
       if (currentVideoHash !== hash) {
         throw new Error("Il contenuto del video nella cartella è cambiato dopo il caricamento.");
       }
+      video = identity();
+      if (!video) throw new Error("Identità del video non disponibile dopo la scrittura dei metadati.");
       video.fileName = directoryVideoFileName;
       video.sha256 = hash;
       if (magemId) video.MAGem_ID = magemId;
@@ -503,7 +505,7 @@
       expected.sha256 = knownHash || await videoHashPromise;
 
       if (
-        (data.video?.MAGem_ID && data.video.MAGem_ID !== magemId) ||
+        ((data.video?.MAGem_ID || null) !== (magemId || null)) ||
         data.format !== "MAGem-VideoLab-Markers" ||
         data.schemaVersion !== 3 ||
         !data.video ||
