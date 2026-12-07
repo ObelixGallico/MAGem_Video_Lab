@@ -1,13 +1,13 @@
-const CACHE_NAME = "magem-videolab-root-2.3-magem-id-v2";
+const CACHE_NAME = "magem-videolab-root-2.3-magem-id-v3";
 const CACHE_PREFIX = "magem-videolab-root-";
 /*
- * MODIFICA: 07/12/2026 - 21:43 (Europe/Rome)
+ * MODIFICA: 07/12/2026 - 21:45 (Europe/Rome)
  * DESCRIZIONE: invalida la cache PWA precedente e include i moduli marcatori e MP4 metadata aggiornati.
  * MOTIVO: evitare che le installazioni esistenti riutilizzino script precedenti o restino senza il modulo metadata.
  */
 const APP_SHELL = [
   "./index.html",
-  "./markers.js?v=30",
+  "./markers.js?v=31",
   "./mp4-metadata.js",
   "./manifest.webmanifest",
   "./icon-192.png",
