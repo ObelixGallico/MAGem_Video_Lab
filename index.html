@@ -481,7 +481,7 @@ $("chooseFolderBtn").addEventListener("click", async () => {
     const found = [];
     // Si enumerano soltanto i nomi: nessun file video viene aperto o letto in questa fase.
     for await (const [name, entry] of handle.entries()) {
-      if (entry.kind === "file" && /\\.(mp4|m4v|mov)$/i.test(name)) found.push({ name });
+      if (entry.kind === "file" && /\.(mp4|m4v|mov)$/i.test(name)) found.push({ name });
     }
     if (!found.length) throw new Error("Nessun video MP4/M4V/MOV trovato nella cartella selezionata.");
     selectedFolderHandle = handle;
