@@ -449,12 +449,24 @@
         throw Error("Il JSON esiste, ma formato o MAGem_ID non corrispondono. Non è stato sovrascritto.");
       }
 
+      /*
+       * MODIFICA: 08/12/2026 - 00:17
+       * DESCRIZIONE: sospende il caricamento dei marker quando SHA-256 cambia, pur aggiornando l'impronta nel JSON.
+       * MOTIVO: non assumere che marker precedenti restino validi dopo una modifica del contenuto MP4.
+       */
       const sha256 = await sha256Buffer(videoBuffer);
       if (data.sha256 !== sha256) {
         data.sha256 = sha256;
         data.video.fileSize = videoFile.size;
         data.video.lastModified = videoFile.lastModified || 0;
         await writeJsonHandle(jsonHandle, data);
+        markersDirty = false;
+        jsonLoaded = false;
+        markerStructureConflict = true;
+        $m("markerStatus").textContent =
+          "SHA-256 diversa: aggiornata nel JSON e marker conservati, ma non caricati. La validità dei marker sul contenuto modificato resta da verificare.";
+        updateMarkerControls();
+        return;
       }
 
       const structureMatches =
@@ -468,7 +480,7 @@
         jsonLoaded = false;
         markerStructureConflict = true;
         $m("markerStatus").textContent =
-          "SHA-256 aggiornata e marker conservati nel JSON. La struttura temporale del video è cambiata: caricamento dei marker sospeso, in attesa di una regola specifica.";
+          "La struttura temporale del video non coincide con quella registrata. Marker conservati nel JSON ma non caricati.";
         updateMarkerControls();
         return;
       }
