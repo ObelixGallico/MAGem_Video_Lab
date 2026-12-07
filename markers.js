@@ -999,6 +999,7 @@
     updateMarkerControls();
 
     function resetForNewVideo() {
+      magemId = null;
       state.items = [];
       markersDirty = false;
       jsonLoaded = false;
