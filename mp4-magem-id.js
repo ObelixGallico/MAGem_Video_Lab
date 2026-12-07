@@ -21,6 +21,15 @@
     new DataView(out.buffer).setUint32(0, value, false);
     return out;
   }
+  function readU64(bytes, offset) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    return view.getBigUint64(offset, false);
+  }
+  function writeU64(value) {
+    const out = new Uint8Array(8);
+    new DataView(out.buffer).setBigUint64(0, value, false);
+    return out;
+  }
   function concat(parts) {
     const length = parts.reduce((sum, part) => sum + part.length, 0);
     const out = new Uint8Array(length);
@@ -122,12 +131,48 @@
     if (!moov) fail("atom moov non trovato.");
     const mdats = top.filter(item => item.type === "mdat");
     if (!mdats.length) fail("atom mdat non trovato.");
-    if (mdats.some(item => item.start > moov.start)) {
-      fail("il filmato contiene dati mdat dopo moov; questa revisione non aggiorna ancora gli offset interni.");
+    const before = mdats.some(item => item.start < moov.start);
+    const after = mdats.some(item => item.start > moov.start);
+    if (before && after) fail("layout MP4 con mdat su entrambi i lati di moov non supportato.");
+    if (after && top.some(item => ["moof", "sidx"].includes(item.type))) {
+      fail("MP4 frammentato o indicizzato non supportato per la scrittura dei metadati.");
     }
     const moovChildren = parseBoxes(moov.bytes, moov.headerSize, moov.size);
-    return { top, moov, moovChildren, metas: findMetaBoxes(moovChildren) };
+    return {
+      top, moov, moovChildren, mdats,
+      requiresOffsetAdjustment: after,
+      metas: findMetaBoxes(moovChildren)
+    };
   }
+  function adjustChunkOffsets(moovBytes, delta, minimumOffset, fileSize) {
+    const containers = new Set(["moov", "trak", "mdia", "minf", "stbl"]);
+    function adjust(item) {
+      if (item.type === "stco" || item.type === "co64") {
+        const payload = item.bytes.subarray(item.headerSize);
+        if (payload.length < 8) fail("atom " + item.type + " incompleto.");
+        const count = readU32(payload, 4), width = item.type === "stco" ? 4 : 8;
+        if (payload.length !== 8 + count * width) fail("tabella " + item.type + " non valida.");
+        const entries = [];
+        for (let i = 0; i < count; i++) {
+          const offset = width === 4 ? BigInt(readU32(payload, 8 + i * width)) : readU64(payload, 8 + i * width);
+          if (offset < BigInt(minimumOffset) || offset >= BigInt(fileSize)) fail("offset chunk fuori dall'area dati del MP4.");
+          const shifted = offset + BigInt(delta);
+          if (width === 4 && shifted > 0xffffffffn) fail("offset stco oltre il limite a 32 bit.");
+          entries.push(width === 4 ? writeU32(Number(shifted)) : writeU64(shifted));
+        }
+        return box(item.type, payload.subarray(0, 8), ...entries);
+      }
+      if (!containers.has(item.type)) return item.bytes;
+      const children = parseBoxes(item.bytes, item.headerSize, item.size);
+      const updated = children.map(adjust);
+      if (updated.every((part, index) => part === children[index].bytes)) return item.bytes;
+      return box(item.type, ...updated);
+    }
+    const root = parseBoxes(moovBytes);
+    if (root.length !== 1 || root[0].type !== "moov") fail("nuovo atom moov non valido.");
+    return adjust(root[0]);
+  }
+
   function read(bytes) {
     const values = locate(bytes).metas.map(readMetaTag).filter(value => value !== null);
     if (values.length > 1 && new Set(values).size > 1) fail("metadati MAGem_ID discordanti.");
@@ -183,7 +228,7 @@
   }
   function prepareWrite(bytes, value) {
     if (typeof value !== "string" || !/^\d{8}_\d{6}$/.test(value)) fail("formato MAGem_ID non valido; atteso YYYYMMDD_HHMMSS.");
-    const { moov, moovChildren, metas } = locate(bytes);
+    const { moov, moovChildren, mdats, requiresOffsetAdjustment, metas } = locate(bytes);
     const existingId = read(bytes);
     if (existingId && existingId !== value) fail("MAGem_ID già assegnato e immutabile; aggiornamento rifiutato.");
     if (existingId === value) return {
@@ -221,6 +266,9 @@
       } else newMoov = box("moov", ...moovChildren.map(item => item.bytes), box("udta", newMeta));
     }
     const delta = newMoov.length - moov.size;
+    if (requiresOffsetAdjustment && delta !== 0) {
+      newMoov = adjustChunkOffsets(newMoov, delta, mdats[0].start, bytes.length);
+    }
     return { moovOffset: moov.start, oldMoovSize: moov.size, newMoov,
       outputSize: bytes.length + delta, delta, unchanged: false };
   }
