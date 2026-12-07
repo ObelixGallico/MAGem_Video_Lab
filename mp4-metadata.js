@@ -157,7 +157,7 @@ export async function readMAGemId(file, onProgress = () => {}) {
     onProgress("Lettura del MAGem_ID nei metadati MP4…");
     const metadata = await extractMetadata(ffmpeg, inputName);
     const value = metadata.MAGem_ID || metadata.magem_id || null;
-    if (value !== null && !/^\\d{8}_\\d{6}$/.test(value)) {
+    if (value !== null && !/^\d{8}_\d{6}$/.test(value)) {
       throw new Error("Il MAGem_ID presente nei metadati MP4 non rispetta il formato previsto.");
     }
     return value;
