@@ -13,6 +13,7 @@
   let insertionActive = false, insertionFrame = null, selectedMarkerId = null, videoReady = false;
   let videoSha256 = null;
   let videoHashPromise = null;
+  let magemId = null;
   const $m = id => document.getElementById(id);
 
   /*
@@ -575,6 +576,7 @@
       }
       video.fileName = directoryVideoFileName;
       video.sha256 = hash;
+      if (magemId) video.MAGem_ID = magemId;
       const data = {
         format: "MAGem-VideoLab-Markers",
         schemaVersion: 3,
@@ -1017,6 +1019,7 @@
     window.addEventListener("magemVideoSelectionStarted", resetForNewVideo);
 
     window.addEventListener("magVideoReady", () => {
+      magemId = window.__magemId || null;
       updateFolderStatus("Calcolo identità del video e ricerca automatica della cartella memorizzata…");
       videoReady = true;
       videoSha256 = null;
