@@ -505,7 +505,7 @@ $("chooseFolderBtn").addEventListener("click", async () => {
   }
 });
 
-$("openFolderVideoBtn").addEventListener("click", () => {
+$("openFolderVideoBtn").addEventListener("click", async () => {
   const fileName = $("folderVideoSelect").value;
   const selectedName = folderVideoFiles.get(fileName);
   if (!selectedName || !selectedFolderHandle) {
