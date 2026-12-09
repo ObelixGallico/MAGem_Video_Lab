@@ -1,4 +1,4 @@
-const CACHE_NAME = "magem-videolab-root-2.3-stable-v2";
+const CACHE_NAME = "magem-videolab-dev-v05-step1-v1";
 const CACHE_PREFIX = "magem-videolab-root-";
 /*
  * MODIFICA: 30/11/2026 - 19:40
@@ -8,6 +8,7 @@ const CACHE_PREFIX = "magem-videolab-root-";
 const APP_SHELL = [
   "./index.html",
   "./markers.js?v=19",
+  "./folder-access.js?v=1",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png"
