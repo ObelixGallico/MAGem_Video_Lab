@@ -676,7 +676,7 @@
     setInsertionMode(false);
     updateMarkerControls();
 
-    $m("file").addEventListener("change", () => {
+    window.addEventListener("magVideoFileSelected", () => {
       state.items = [];
       markersDirty = false;
       jsonLoaded = false;
