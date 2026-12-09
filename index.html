@@ -360,7 +360,7 @@ input[type=number]{width:92px;background:#111418;color:#fff;border:1px solid #5d
 <header class="header">
   <div class="brandIdentity">
     <h1>MAGem VideoLab</h1>
-    <span id="buildVersion" aria-label="Versione stabile">v2.3 · BASE STABILE</span>
+    <span id="buildVersion" aria-label="Versione di sviluppo">DEV · accesso cartella</span>
   </div>
   <div class="headerFile">
     <input id="file" type="file" accept="video/mp4,video/*">
@@ -1323,6 +1323,7 @@ updateViewportForZoom();
 window.addEventListener("resize",updateViewportForZoom);
 window.addEventListener("orientationchange",updateViewportForZoom);
 </script>
+<script src="./folder-access.js?v=1"></script>
 <script src="./markers.js?v=19"></script>
 <script>
 if ("serviceWorker" in navigator) {
