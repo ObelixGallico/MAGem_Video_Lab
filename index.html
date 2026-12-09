@@ -1163,14 +1163,15 @@ document.addEventListener("keydown",e=>{
   }
 },true);
 
-$("file").addEventListener("change",()=>{
-  const file=$("file").files[0];
-  if(!file)return;
-  $("an").click();
-});
-$("an").onclick=async()=>{
-  const file=$("file").files[0];
+/*
+ * MODIFICA: 09/12/2026
+ * ORA: 23:34 CET
+ * DESCRIZIONE: rende riutilizzabile il motore di apertura video con un oggetto File ottenuto dal selettore standard o da un handle della cartella autorizzata.
+ * MOTIVO: consentire al selettore cartella di aprire il video senza simulare la selezione del file input Android.
+ */
+async function analyzeVideoFile(file){
   if(!file){$("status").textContent="Seleziona un video.";return}
+  window.dispatchEvent(new Event("magVideoFileSelected"));
   stopHold();playing=false;playToken++;
   closeDecoder();clearFrameBuffer();
   $("status").textContent="Analisi…";
@@ -1240,6 +1241,17 @@ $("an").onclick=async()=>{
     mp4.onError=e=>{$("status").textContent="MP4Box: "+e};
     mp4.appendBuffer(fileBuf);mp4.flush();
   }catch(e){$("status").textContent="ERRORE: "+e.message}
+}
+window.analyzeVideoFile = analyzeVideoFile;
+
+$("file").addEventListener("change",()=>{
+  const file=$("file").files[0];
+  if(file) analyzeVideoFile(file);
+});
+$("an").onclick=()=>{
+  const file=$("file").files[0];
+  if(file) analyzeVideoFile(file);
+  else $("status").textContent="Seleziona un video.";
 };
 
 $("play").onclick=async()=>{
