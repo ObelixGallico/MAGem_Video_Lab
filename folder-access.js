@@ -1,6 +1,6 @@
 /*
  * MODIFICA: 09/12/2026
- * ORA: sessione serale CET (minuto non registrato)
+ * ORA: 23:34 CET
  * DESCRIZIONE: aggiunge l'accesso a una cartella autorizzata e la selezione MP4 tramite handle ottenuti direttamente da directory.entries().
  * MOTIVO: evitare il selettore file esterno e il confronto isSameEntry(), che hanno dato problemi su Android; mantenere invariato il motore VideoLab.
  * AMBITO: primo incremento sperimentale; sola enumerazione e apertura in lettura. Nessuna scrittura su MP4 o JSON.
@@ -207,8 +207,6 @@
       const file = await record.handle.getFile();
       window.MAGemVideoDirectoryHandle = directoryHandle;
       window.MAGemVideoFileHandle = record.handle;
-      // Riutilizza il reset marker già collegato al change dell'input stabile.
-      $("file").dispatchEvent(new Event("change"));
       overlay.classList.remove("open");
       if (typeof window.analyzeVideoFile === "function") {
         await window.analyzeVideoFile(file);
