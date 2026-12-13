@@ -4,6 +4,10 @@
 /* MAGem VideoLab - Modulo Marcatori v2.0
    Unica entità registrata: marker.
    Gli intervalli si ricavano da due marker.
+
+   MODIFICA: 13/12/2026 - 22:33
+   DESCRIZIONE: disabilitato il salvataggio JSON durante la verifica autonoma pre-Manager.
+   MOTIVO: impedire la produzione di JSON prima dell'assegnazione e verifica dei metadati da parte di Marker ID Manager.
 */
 
 (() => {
@@ -14,13 +18,11 @@
   const $m = id => document.getElementById(id);
 
   function updateMarkerControls() {
-    const save = $m("saveMarkers");
     const load = $m("loadMarkersBtn");
     const previous = $m("markPrev");
     const next = $m("markNext");
     const button = $m("markersBtn");
 
-    if (save) save.hidden = !markersDirty;
     if (load) load.hidden = jsonLoaded;
     const hasMarkers = state.items.length > 0;
     if (previous) previous.hidden = !hasMarkers;
@@ -264,39 +266,6 @@
       ? `${fileObj.name} · ${total} frame`
       : "Carica un video per iniziare.";
     showSelectedMarker();
-  }
-
-  function saveJSON() {
-    const video = identity();
-
-    if (!video) {
-      $m("markerStatus").textContent = "Carica prima un video.";
-      return;
-    }
-
-    const data = {
-      format: "MAGem-VideoLab-Markers",
-      schemaVersion: 2,
-      video,
-      markers: state.items
-    };
-
-    const blob = new Blob(
-      [JSON.stringify(data, null, 2)],
-      { type: "application/json" }
-    );
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download =
-      fileObj.name.replace(/\.[^.]+$/, "") + ".marks.json";
-    link.click();
-
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    markersDirty = false;
-    updateMarkerControls();
-    $m("markerStatus").textContent = "JSON pronto per il salvataggio.";
   }
 
   async function loadJSON(file) {
@@ -601,7 +570,6 @@
       <label for="markerNote">Nota facoltativa</label>
       <textarea id="markerNote" maxlength="1000" readonly placeholder="Nota del Marker"></textarea>
       <div class="markerButtons">
-        <button id="saveMarkers" type="button" hidden>Salva JSON</button>
         <button id="loadMarkersBtn" type="button">Carica JSON</button>
         <input id="loadMarkersFile" type="file"
           accept=".json,application/json" style="display:none">
@@ -660,7 +628,6 @@
 
     $m("addMarker").onclick = () => insertionActive ? saveMarker() : beginMarker();
     $m("cancelMarker").onclick = cancelMarker;
-    $m("saveMarkers").onclick = saveJSON;
 
     $m("loadMarkersBtn").onclick =
       () => $m("loadMarkersFile").click();
